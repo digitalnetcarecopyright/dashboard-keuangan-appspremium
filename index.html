@@ -1,0 +1,860 @@
+<!-- DigitalNetCare@copyright -->
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#16A34A">
+  <title>Sistem Manajemen Keuangan, Laba, dan Analisis BEP - DigitalNetCare</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316A34A'/%3E%3Cpath d='M18 42l10-12 9 7 11-15' fill='none' stroke='%23FFFFFF' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='4' fill='%23EAB308'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <!-- ===== BLOK: DNC_SVG_SPRITE ===== -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="icon-brand" viewBox="0 0 24 24">
+      <path d="M3 17l6-6 4 4 8-9"></path>
+      <path d="M17 6h4v4"></path>
+      <path d="M3 20h18"></path>
+    </symbol>
+    <symbol id="icon-dashboard" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="8" height="8" rx="2"></rect>
+      <rect x="13" y="3" width="8" height="5" rx="2"></rect>
+      <rect x="13" y="10" width="8" height="11" rx="2"></rect>
+      <rect x="3" y="13" width="8" height="8" rx="2"></rect>
+    </symbol>
+    <symbol id="icon-wallet" viewBox="0 0 24 24">
+      <path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+      <path d="M16 12h5"></path>
+      <circle cx="16" cy="12" r="1"></circle>
+    </symbol>
+    <symbol id="icon-box" viewBox="0 0 24 24">
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+      <path d="M12 12l8-4.5"></path>
+      <path d="M12 12v9"></path>
+      <path d="M12 12L4 7.5"></path>
+    </symbol>
+    <symbol id="icon-receipt" viewBox="0 0 24 24">
+      <path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z"></path>
+      <path d="M9 8h6"></path>
+      <path d="M9 12h6"></path>
+      <path d="M9 16h4"></path>
+    </symbol>
+    <symbol id="icon-target" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"></circle>
+      <circle cx="12" cy="12" r="5"></circle>
+      <circle cx="12" cy="12" r="1.5"></circle>
+    </symbol>
+    <symbol id="icon-trend" viewBox="0 0 24 24">
+      <path d="M3 17l6-6 4 4 8-8"></path>
+      <path d="M15 7h6v6"></path>
+    </symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+      <circle cx="12" cy="12" r="3"></circle>
+    </symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24">
+      <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a21.8 21.8 0 0 1 5.06-5.94"></path>
+      <path d="M9.9 4.24A10.94 10.94 0 0 1 12 5c6.5 0 10 7 10 7a21.74 21.74 0 0 1-2.88 4.02"></path>
+      <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+      <path d="M3 3l18 18"></path>
+    </symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="M20 20l-3.5-3.5"></path>
+    </symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24">
+      <path d="M12 5v14"></path>
+      <path d="M5 12h14"></path>
+    </symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+      <path d="M21 3v6h-6"></path>
+    </symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+      <path d="M16 17l5-5-5-5"></path>
+      <path d="M21 12H9"></path>
+    </symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24">
+      <path d="M12 3v12"></path>
+      <path d="M7 10l5 5 5-5"></path>
+      <path d="M5 20h14"></path>
+    </symbol>
+    <symbol id="icon-print" viewBox="0 0 24 24">
+      <path d="M6 9V4h12v5"></path>
+      <rect x="4" y="9" width="16" height="8" rx="2"></rect>
+      <path d="M6 14h12v6H6z"></path>
+    </symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12"></path>
+      <path d="M18 6L6 18"></path>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <path d="M5 13l4 4L19 7"></path>
+    </symbol>
+  </svg>
+  <!-- ===== AKHIR BLOK: DNC_SVG_SPRITE ===== -->
+
+  <!-- ===== BLOK: DNC_HALAMAN_LOGIN ===== -->
+  <div id="dnc-halaman-login" class="dnc-halaman-login">
+    <section class="dnc-login-panel-merek">
+      <div class="dnc-login-bingkai">
+        <div class="dnc-login-merek-badge">
+          <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-brand"></use></svg>
+          <span>Manajemen Keuangan Usaha</span>
+        </div>
+        <h1 class="dnc-login-merek-judul">Kendali Modal, Laba, dan Titik Impas</h1>
+        <p class="dnc-login-merek-desc">Kelola modal investasi, biaya operasional, HPP produk, serta transaksi penjualan dalam satu sistem finansial terukur.</p>
+        <ul class="dnc-login-poin-daftar">
+          <li class="dnc-login-poin-item">
+            <span class="dnc-login-poin-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-check"></use></svg></span>
+            <span>Pemantauan progres BEP modal dan estimasi waktu balik modal otomatis</span>
+          </li>
+          <li class="dnc-login-poin-item">
+            <span class="dnc-login-poin-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-check"></use></svg></span>
+            <span>Kalkulasi margin kontribusi per produk dan peringatan margin negatif</span>
+          </li>
+          <li class="dnc-login-poin-item">
+            <span class="dnc-login-poin-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-check"></use></svg></span>
+            <span>Rekapitulasi Laporan Laba Rugi per periode siap ekspor CSV dan cetak</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="dnc-login-panel-form">
+      <div class="dnc-login-kartu">
+        <h2 class="dnc-login-judul">Masuk Admin</h2>
+        <p class="dnc-login-subjudul">Gunakan akun Admin terdaftar untuk mengakses dasbor keuangan.</p>
+
+        <div id="dnc-preview-login-slot"></div>
+
+        <form id="form-login" novalidate>
+          <div class="dnc-form-grup">
+            <label class="dnc-label" for="login-email">Email</label>
+            <input id="login-email" class="dnc-input" type="email" autocomplete="email" placeholder="nama@usaha.com" required>
+          </div>
+          <div class="dnc-form-grup">
+            <label class="dnc-label" for="login-password">Password</label>
+            <div class="dnc-wadah-input-password">
+              <input id="login-password" class="dnc-input" type="password" autocomplete="current-password" placeholder="Masukkan password" required>
+              <button type="button" id="btn-toggle-login-pass" class="dnc-tombol-mata" aria-label="Tampilkan atau sembunyikan password">
+                <svg class="dnc-ikon"><use href="#icon-eye"></use></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="btn-login-submit" class="dnc-tombol dnc-tombol-primer dnc-tombol-penuh">Masuk</button>
+        </form>
+      </div>
+      <footer class="dnc-footer">DigitalNetCare@copyright</footer>
+    </section>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_HALAMAN_LOGIN ===== -->
+
+  <!-- ===== BLOK: DNC_APP_SHELL ===== -->
+  <div id="dnc-app-shell" class="dnc-app-shell dnc-disembunyikan">
+    <header class="dnc-bilah-atas-hp">
+      <div class="dnc-hp-merek">
+        <span class="dnc-logo-kotak" style="width:32px;height:32px;border-radius:9px;">
+          <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-brand"></use></svg>
+        </span>
+        <span class="dnc-hp-merek-nama">Keuangan &amp; BEP</span>
+      </div>
+      <div class="dnc-hp-aksi-kanan">
+        <span id="hp-nama-pengguna" class="dnc-hp-pengguna">Admin</span>
+        <button type="button" id="btn-keluar-hp" class="dnc-tombol dnc-tombol-sekunder dnc-hp-keluar">Keluar</button>
+      </div>
+    </header>
+
+    <aside class="dnc-sidebar">
+      <div class="dnc-sidebar-atas">
+        <div class="dnc-sidebar-header">
+          <div class="dnc-logo-kotak">
+            <svg class="dnc-ikon"><use href="#icon-brand"></use></svg>
+          </div>
+          <div>
+            <div class="dnc-nama-app">Keuangan &amp; BEP</div>
+            <div class="dnc-sub-app">Sistem Laba Usaha</div>
+          </div>
+        </div>
+
+        <nav class="dnc-nav-daftar" aria-label="Menu Utama">
+          <button type="button" class="dnc-nav-item aktif" data-menu="DNC-M1">
+            <svg class="dnc-ikon"><use href="#icon-dashboard"></use></svg>
+            <span>Dashboard Keuangan &amp; BEP</span>
+          </button>
+          <button type="button" class="dnc-nav-item" data-menu="DNC-M2">
+            <svg class="dnc-ikon"><use href="#icon-wallet"></use></svg>
+            <span>Pencatatan Modal &amp; Biaya</span>
+          </button>
+          <button type="button" class="dnc-nav-item" data-menu="DNC-M3">
+            <svg class="dnc-ikon"><use href="#icon-box"></use></svg>
+            <span>Katalog Produk &amp; HPP</span>
+          </button>
+          <button type="button" class="dnc-nav-item" data-menu="DNC-M4">
+            <svg class="dnc-ikon"><use href="#icon-receipt"></use></svg>
+            <span>Transaksi Penjualan</span>
+          </button>
+          <button type="button" class="dnc-nav-item" data-menu="DNC-M5">
+            <svg class="dnc-ikon"><use href="#icon-target"></use></svg>
+            <span>Analisis BEP &amp; Laporan</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="dnc-sidebar-footer">
+        <div class="dnc-profil-box">
+          <div id="sidebar-nama-pengguna" class="dnc-profil-nama">Administrator</div>
+          <div id="sidebar-role-pengguna" class="dnc-profil-role">Admin</div>
+        </div>
+        <button type="button" id="btn-keluar-desktop" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-penuh">
+          <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-logout"></use></svg>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="dnc-area-konten">
+      <div id="dnc-preview-app-slot"></div>
+
+      <div class="dnc-konten-utama">
+        <!-- DNC-M1: Dashboard Keuangan & BEP -->
+        <section id="sec-DNC-M1" class="dnc-seksi aktif">
+          <div class="dnc-header-halaman">
+            <div>
+              <h1 class="dnc-judul-halaman">Dashboard Keuangan &amp; BEP</h1>
+              <p class="dnc-subjudul-halaman">Ringkasan modal investasi, omzet penjualan, laba bersih kumulatif, dan status balik modal.</p>
+            </div>
+            <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-refresh-m1" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-refresh"></use></svg>
+                <span>Muat Ulang</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-grid-kpi">
+            <article class="dnc-kartu-kpi">
+              <div class="dnc-kpi-atas">
+                <span class="dnc-kpi-label">Total Modal Investasi</span>
+                <span class="dnc-kpi-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-wallet"></use></svg></span>
+              </div>
+              <div id="kpi-total-modal" class="dnc-kpi-nilai">Rp0</div>
+              <div id="kpi-total-modal-info" class="dnc-kpi-catatan">Modal Awal + Tambahan Modal</div>
+            </article>
+
+            <article class="dnc-kartu-kpi">
+              <div class="dnc-kpi-atas">
+                <span class="dnc-kpi-label">Total Penjualan (Omzet)</span>
+                <span class="dnc-kpi-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-receipt"></use></svg></span>
+              </div>
+              <div id="kpi-total-penjualan" class="dnc-kpi-nilai">Rp0</div>
+              <div id="kpi-total-penjualan-info" class="dnc-kpi-catatan">0 transaksi tercatat</div>
+            </article>
+
+            <article class="dnc-kartu-kpi">
+              <div class="dnc-kpi-atas">
+                <span class="dnc-kpi-label">Total Laba Bersih Kumulatif</span>
+                <span class="dnc-kpi-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-trend"></use></svg></span>
+              </div>
+              <div id="kpi-laba-bersih" class="dnc-kpi-nilai">Rp0</div>
+              <div id="kpi-laba-bersih-info" class="dnc-kpi-catatan">Laba kotor dikurangi biaya operasional</div>
+            </article>
+
+            <article class="dnc-kartu-kpi">
+              <div class="dnc-kpi-atas">
+                <span class="dnc-kpi-label">Progres BEP Modal</span>
+                <span id="kpi-bep-ikon-box" class="dnc-kpi-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-target"></use></svg></span>
+              </div>
+              <div id="kpi-progres-bep" class="dnc-kpi-nilai">0%</div>
+              <div class="dnc-progres-track"><div id="kpi-bep-bar" class="dnc-progres-bar"></div></div>
+              <div id="kpi-sisa-modal" class="dnc-kpi-catatan">Sisa modal: Rp0</div>
+            </article>
+          </div>
+
+          <div class="dnc-grid-2">
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Tren Bulanan Penjualan, Biaya &amp; Laba</h2>
+                  <p class="dnc-sub-bagian">Perbandingan omzet, total HPP + operasional, dan laba bersih per bulan.</p>
+                </div>
+              </div>
+              <div class="dnc-wadah-grafik">
+                <canvas id="chart-bulanan"></canvas>
+              </div>
+            </section>
+
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Kurva Akumulasi Laba vs Target BEP</h2>
+                  <p class="dnc-sub-bagian">Perbandingan akumulasi laba bersih terhadap garis target modal investasi.</p>
+                </div>
+              </div>
+              <div class="dnc-wadah-grafik">
+                <canvas id="chart-bep"></canvas>
+              </div>
+            </section>
+          </div>
+
+          <div class="dnc-grid-2">
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Transaksi Penjualan Terbaru</h2>
+                  <p class="dnc-sub-bagian">Ringkasan 5 transaksi penjualan terakhir.</p>
+                </div>
+              </div>
+              <div class="dnc-pembungkus-tabel">
+                <table class="dnc-tabel">
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>Produk</th>
+                      <th class="dnc-teks-kanan">Total</th>
+                      <th class="dnc-teks-kanan">Laba Kotor</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-dashboard-penjualan">
+                    <tr><td colspan="4" class="dnc-tabel-kosong">Belum ada data</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Peringatan Margin Produk</h2>
+                  <p class="dnc-sub-bagian">Produk dengan margin kontribusi nol atau negatif (Harga Jual lebih kecil atau sama dengan HPP).</p>
+                </div>
+              </div>
+              <div id="list-peringatan-margin" class="dnc-daftar-peringatan"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- DNC-M2: Pencatatan Modal & Biaya -->
+        <section id="sec-DNC-M2" class="dnc-seksi">
+          <div class="dnc-header-halaman">
+            <div>
+              <h1 class="dnc-judul-halaman">Pencatatan Modal &amp; Biaya</h1>
+              <p class="dnc-subjudul-halaman">Kelola modal awal, tambahan modal, biaya tetap, dan biaya variabel operasional.</p>
+            </div>
+            <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-refresh-m2" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-refresh"></use></svg>
+                <span>Muat Ulang</span>
+              </button>
+              <button type="button" id="btn-tambah-m2" class="dnc-tombol dnc-tombol-primer">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-plus"></use></svg>
+                <span>Tambah Modal &amp; Biaya</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-grid-kpi-3">
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total Modal Investasi (Filter Aktif)</span>
+              <div id="sum-m2-modal" class="dnc-kpi-nilai">Rp0</div>
+            </article>
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total Biaya Tetap (Filter Aktif)</span>
+              <div id="sum-m2-tetap" class="dnc-kpi-nilai">Rp0</div>
+            </article>
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total Biaya Variabel Operasional</span>
+              <div id="sum-m2-variabel" class="dnc-kpi-nilai">Rp0</div>
+            </article>
+          </div>
+
+          <div class="dnc-kartu-data">
+            <div class="dnc-toolbar">
+              <div class="dnc-cari-grup">
+                <svg class="dnc-ikon dnc-ikon-kecil dnc-cari-ikon"><use href="#icon-search"></use></svg>
+                <input id="cari-m2" class="dnc-input dnc-cari-input" type="search" placeholder="Cari nama pos atau keterangan...">
+              </div>
+              <div class="dnc-filter-item">
+                <select id="filter-kategori-m2" class="dnc-select" aria-label="Filter kategori modal dan biaya">
+                  <option value="">Semua Kategori</option>
+                  <option value="Modal Awal">Modal Awal</option>
+                  <option value="Tambahan Modal">Tambahan Modal</option>
+                  <option value="Biaya Tetap">Biaya Tetap</option>
+                  <option value="Biaya Variabel Operasional">Biaya Variabel Operasional</option>
+                </select>
+              </div>
+              <div class="dnc-filter-item">
+                <input id="filter-mulai-m2" class="dnc-input" type="date" aria-label="Tanggal mulai">
+              </div>
+              <div class="dnc-filter-item">
+                <input id="filter-akhir-m2" class="dnc-input" type="date" aria-label="Tanggal akhir">
+              </div>
+              <button type="button" id="btn-reset-m2" class="dnc-tombol dnc-tombol-sekunder">Reset</button>
+            </div>
+
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Kategori</th>
+                    <th>Nama Pos</th>
+                    <th class="dnc-teks-kanan">Nominal</th>
+                    <th>Keterangan</th>
+                    <th class="dnc-teks-kanan">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-m2">
+                  <tr><td colspan="6" class="dnc-tabel-kosong">Belum ada data</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DNC-M3: Katalog Produk & HPP -->
+        <section id="sec-DNC-M3" class="dnc-seksi">
+          <div class="dnc-header-halaman">
+            <div>
+              <h1 class="dnc-judul-halaman">Katalog Produk &amp; HPP</h1>
+              <p class="dnc-subjudul-halaman">Atur daftar produk, HPP per unit, harga jual, dan margin kontribusi otomatis.</p>
+            </div>
+            <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-refresh-m3" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-refresh"></use></svg>
+                <span>Muat Ulang</span>
+              </button>
+              <button type="button" id="btn-tambah-m3" class="dnc-tombol dnc-tombol-primer">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-plus"></use></svg>
+                <span>Tambah Produk</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-kartu-data">
+            <div class="dnc-toolbar">
+              <div class="dnc-cari-grup">
+                <svg class="dnc-ikon dnc-ikon-kecil dnc-cari-ikon"><use href="#icon-search"></use></svg>
+                <input id="cari-m3" class="dnc-input dnc-cari-input" type="search" placeholder="Cari kode atau nama produk...">
+              </div>
+              <div class="dnc-filter-item">
+                <select id="filter-status-m3" class="dnc-select" aria-label="Filter status produk">
+                  <option value="">Semua Status</option>
+                  <option value="aktif">Aktif</option>
+                  <option value="nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Nama Produk</th>
+                    <th>Kategori</th>
+                    <th>Satuan</th>
+                    <th class="dnc-teks-kanan">HPP / Unit</th>
+                    <th class="dnc-teks-kanan">Harga Jual</th>
+                    <th class="dnc-teks-kanan">Margin Kontribusi</th>
+                    <th>Status</th>
+                    <th class="dnc-teks-kanan">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-m3">
+                  <tr><td colspan="9" class="dnc-tabel-kosong">Belum ada data</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DNC-M4: Transaksi Penjualan -->
+        <section id="sec-DNC-M4" class="dnc-seksi">
+          <div class="dnc-header-halaman">
+            <div>
+              <h1 class="dnc-judul-halaman">Transaksi Penjualan</h1>
+              <p class="dnc-subjudul-halaman">Catat transaksi penjualan harian dengan kalkulasi omzet, HPP, dan laba kotor otomatis.</p>
+            </div>
+            <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-refresh-m4" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-refresh"></use></svg>
+                <span>Muat Ulang</span>
+              </button>
+            </div>
+          </div>
+
+          <section class="dnc-kartu-data">
+            <div class="dnc-panel-header">
+              <div>
+                <h2 class="dnc-judul-bagian">Catat Penjualan Baru</h2>
+                <p class="dnc-sub-bagian">Harga jual dan HPP terkunci sesuai katalog saat transaksi disimpan.</p>
+              </div>
+            </div>
+
+            <form id="form-penjualan-baru" novalidate>
+              <div class="dnc-form-grid-3">
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-tanggal">Tanggal</label>
+                  <input id="jual-tanggal" class="dnc-input" type="date" required>
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-produk">Produk Aktif</label>
+                  <select id="jual-produk" class="dnc-select" required>
+                    <option value="">-- Pilih Produk --</option>
+                  </select>
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-jumlah">Jumlah</label>
+                  <input id="jual-jumlah" class="dnc-input" type="number" min="1" step="1" value="1" required>
+                </div>
+              </div>
+
+              <div class="dnc-form-grid-3">
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-diskon">Diskon (Rp)</label>
+                  <input id="jual-diskon" class="dnc-input" type="number" min="0" step="100" value="0">
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-metode">Metode Pembayaran</label>
+                  <select id="jual-metode" class="dnc-select" required>
+                    <option value="Tunai">Tunai</option>
+                    <option value="Transfer">Transfer</option>
+                    <option value="QRIS">QRIS</option>
+                  </select>
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-catatan">Catatan (Opsional)</label>
+                  <input id="jual-catatan" class="dnc-input" type="text" placeholder="Keterangan transaksi">
+                </div>
+              </div>
+
+              <div class="dnc-ringkasan-live">
+                <div>
+                  <div class="dnc-live-item-label">Total Penjualan</div>
+                  <div id="preview-jual-total" class="dnc-live-item-nilai">Rp0</div>
+                </div>
+                <div>
+                  <div class="dnc-live-item-label">Total HPP</div>
+                  <div id="preview-jual-hpp" class="dnc-live-item-nilai">Rp0</div>
+                </div>
+                <div>
+                  <div class="dnc-live-item-label">Laba Kotor</div>
+                  <div id="preview-jual-laba" class="dnc-live-item-nilai dnc-teks-sukses">Rp0</div>
+                </div>
+              </div>
+
+              <div class="dnc-grup-aksi-header">
+                <button type="submit" id="btn-simpan-penjualan" class="dnc-tombol dnc-tombol-primer">Simpan</button>
+                <button type="button" id="btn-reset-form-jual" class="dnc-tombol dnc-tombol-sekunder">Reset Formulir</button>
+              </div>
+            </form>
+          </section>
+
+          <div class="dnc-grid-kpi-3">
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total Omzet (Periode Filter)</span>
+              <div id="sum-m4-omzet" class="dnc-kpi-nilai">Rp0</div>
+            </article>
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total HPP Terjual</span>
+              <div id="sum-m4-hpp" class="dnc-kpi-nilai">Rp0</div>
+            </article>
+            <article class="dnc-kartu-kpi">
+              <span class="dnc-kpi-label">Total Laba Kotor</span>
+              <div id="sum-m4-laba" class="dnc-kpi-nilai dnc-teks-sukses">Rp0</div>
+            </article>
+          </div>
+
+          <section class="dnc-kartu-data">
+            <div class="dnc-panel-header">
+              <h2 class="dnc-judul-bagian">Riwayat Transaksi Penjualan</h2>
+            </div>
+
+            <div class="dnc-toolbar">
+              <div class="dnc-cari-grup">
+                <svg class="dnc-ikon dnc-ikon-kecil dnc-cari-ikon"><use href="#icon-search"></use></svg>
+                <input id="cari-m4" class="dnc-input dnc-cari-input" type="search" placeholder="Cari nomor transaksi atau nama produk...">
+              </div>
+              <div class="dnc-filter-item">
+                <select id="filter-metode-m4" class="dnc-select" aria-label="Filter metode pembayaran">
+                  <option value="">Semua Metode</option>
+                  <option value="Tunai">Tunai</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="QRIS">QRIS</option>
+                </select>
+              </div>
+              <div class="dnc-filter-item">
+                <input id="filter-mulai-m4" class="dnc-input" type="date" aria-label="Tanggal mulai penjualan">
+              </div>
+              <div class="dnc-filter-item">
+                <input id="filter-akhir-m4" class="dnc-input" type="date" aria-label="Tanggal akhir penjualan">
+              </div>
+              <button type="button" id="btn-reset-m4" class="dnc-tombol dnc-tombol-sekunder">Reset</button>
+            </div>
+
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>No. Transaksi</th>
+                    <th>Tanggal</th>
+                    <th>Produk</th>
+                    <th class="dnc-teks-kanan">Qty</th>
+                    <th class="dnc-teks-kanan">Diskon</th>
+                    <th class="dnc-teks-kanan">Total</th>
+                    <th class="dnc-teks-kanan">Laba Kotor</th>
+                    <th>Metode</th>
+                    <th class="dnc-teks-kanan">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-m4">
+                  <tr><td colspan="9" class="dnc-tabel-kosong">Belum ada data</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- DNC-M5: Analisis BEP & Laporan Keuangan -->
+        <section id="sec-DNC-M5" class="dnc-seksi">
+          <div class="dnc-header-halaman">
+            <div>
+              <h1 class="dnc-judul-halaman">Analisis BEP &amp; Laporan Keuangan</h1>
+              <p class="dnc-subjudul-halaman">Pantau titik impas modal, simulasi target unit produk, dan rekap laporan laba rugi.</p>
+            </div>
+            <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-ekspor-csv" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-download"></use></svg>
+                <span>Ekspor CSV</span>
+              </button>
+              <button type="button" id="btn-cetak-laporan" class="dnc-tombol dnc-tombol-primer">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-print"></use></svg>
+                <span>Cetak Laporan</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-kartu-data">
+            <div class="dnc-toolbar" style="margin-bottom:0;">
+              <div class="dnc-filter-item">
+                <label class="dnc-label" for="filter-mulai-m5">Periode Mulai</label>
+                <input id="filter-mulai-m5" class="dnc-input" type="date">
+              </div>
+              <div class="dnc-filter-item">
+                <label class="dnc-label" for="filter-akhir-m5">Periode Akhir</label>
+                <input id="filter-akhir-m5" class="dnc-input" type="date">
+              </div>
+              <div style="align-self:flex-end;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btn-terapkan-m5" class="dnc-tombol dnc-tombol-primer">Terapkan Periode</button>
+                <button type="button" id="btn-semua-m5" class="dnc-tombol dnc-tombol-sekunder">Semua Periode</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dnc-grid-2">
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Analisis BEP Modal &amp; Operasional</h2>
+                  <p class="dnc-sub-bagian">Status balik modal kumulatif serta BEP operasional pada periode aktif.</p>
+                </div>
+                <span id="bep-status-badge" class="dnc-badge dnc-badge-netral">Belum BEP</span>
+              </div>
+
+              <div class="dnc-bep-status-box">
+                <div class="dnc-bep-header">
+                  <span class="dnc-kpi-label">Progres Balik Modal Investasi</span>
+                  <strong id="bep-persen-teks" class="dnc-angka">0%</strong>
+                </div>
+                <div class="dnc-progres-track">
+                  <div id="bep-progres-bar" class="dnc-progres-bar"></div>
+                </div>
+                <p id="bep-catatan-status" class="dnc-kpi-catatan">Tambahkan data modal dan transaksi penjualan untuk melihat proyeksi BEP.</p>
+              </div>
+
+              <div class="dnc-bep-metrik-grid">
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">Total Modal Investasi</div>
+                  <div id="bep-total-modal" class="dnc-bep-metrik-nilai">Rp0</div>
+                </div>
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">Laba Bersih Kumulatif</div>
+                  <div id="bep-laba-kumulatif" class="dnc-bep-metrik-nilai">Rp0</div>
+                </div>
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">Sisa Modal Belum Kembali</div>
+                  <div id="bep-sisa-modal" class="dnc-bep-metrik-nilai">Rp0</div>
+                </div>
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">Estimasi Waktu Balik Modal</div>
+                  <div id="bep-estimasi-waktu" class="dnc-bep-metrik-nilai">-</div>
+                </div>
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">BEP Operasional (Rupiah)</div>
+                  <div id="bep-operasional-rupiah" class="dnc-bep-metrik-nilai">-</div>
+                </div>
+                <div class="dnc-bep-metrik">
+                  <div class="dnc-bep-metrik-label">Rasio Margin Kontribusi</div>
+                  <div id="bep-rasio-margin" class="dnc-bep-metrik-nilai">0%</div>
+                </div>
+              </div>
+            </section>
+
+            <section class="dnc-panel">
+              <div class="dnc-panel-header">
+                <div>
+                  <h2 class="dnc-judul-bagian">Simulasi BEP per Produk</h2>
+                  <p class="dnc-sub-bagian">Hitung target unit penjualan untuk menutup biaya tetap atau sisa modal.</p>
+                </div>
+              </div>
+
+              <form id="form-simulasi-bep" novalidate>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="sim-produk">Pilih Produk</label>
+                  <select id="sim-produk" class="dnc-select" required>
+                    <option value="">-- Pilih Produk --</option>
+                  </select>
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="sim-target-biaya">Target Biaya Tetap / Sisa Modal (Rp)</label>
+                  <input id="sim-target-biaya" class="dnc-input" type="number" min="0" step="1000" placeholder="Contoh: 5000000" required>
+                </div>
+                <div class="dnc-grup-aksi-header" style="margin-bottom:14px;">
+                  <button type="button" id="btn-isi-sisa-modal" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-aksi">Isi Sisa Modal</button>
+                  <button type="button" id="btn-isi-biaya-tetap" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-aksi">Isi Biaya Tetap</button>
+                </div>
+                <button type="submit" class="dnc-tombol dnc-tombol-primer dnc-tombol-penuh">Hitung Target BEP Produk</button>
+              </form>
+
+              <div id="hasil-simulasi-bep" class="dnc-simulasi-hasil">
+                <div class="dnc-bep-metrik-grid" style="margin-top:0;">
+                  <div>
+                    <div class="dnc-bep-metrik-label">Target Penjualan (Unit)</div>
+                    <div id="sim-hasil-unit" class="dnc-bep-metrik-nilai">-</div>
+                  </div>
+                  <div>
+                    <div class="dnc-bep-metrik-label">Target Nilai Penjualan</div>
+                    <div id="sim-hasil-omzet" class="dnc-bep-metrik-nilai">-</div>
+                  </div>
+                </div>
+                <p id="sim-hasil-ket" class="dnc-kpi-catatan" style="margin-top:8px;">Pilih produk dan isi target biaya untuk melihat hasil simulasi.</p>
+              </div>
+            </section>
+          </div>
+
+          <section class="dnc-kartu-data">
+            <div class="dnc-panel-header">
+              <div>
+                <h2 class="dnc-judul-bagian">Rekapitulasi Laporan Laba Rugi</h2>
+                <p id="laporan-periode-label" class="dnc-sub-bagian">Periode: Semua Data</p>
+              </div>
+            </div>
+
+            <div>
+              <div class="dnc-laporan-baris">
+                <span>Total Penjualan (Omzet)</span>
+                <span id="lap-omzet" class="dnc-angka">Rp0</span>
+              </div>
+              <div class="dnc-laporan-baris">
+                <span>Total Harga Pokok Penjualan (HPP)</span>
+                <span id="lap-hpp" class="dnc-angka">Rp0</span>
+              </div>
+              <div class="dnc-laporan-baris tebal">
+                <span>Laba Kotor</span>
+                <span id="lap-laba-kotor" class="dnc-angka">Rp0</span>
+              </div>
+              <div class="dnc-laporan-baris">
+                <span>Total Biaya Tetap</span>
+                <span id="lap-biaya-tetap" class="dnc-angka">Rp0</span>
+              </div>
+              <div class="dnc-laporan-baris">
+                <span>Total Biaya Variabel Operasional</span>
+                <span id="lap-biaya-variabel" class="dnc-angka">Rp0</span>
+              </div>
+              <div class="dnc-laporan-baris total">
+                <span>Laba Bersih</span>
+                <span id="lap-laba-bersih" class="dnc-angka">Rp0</span>
+              </div>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      <footer class="dnc-footer">DigitalNetCare@copyright</footer>
+    </main>
+
+    <nav class="dnc-tabbar-hp" aria-label="Navigasi Bawah HP">
+      <button type="button" class="dnc-tab-hp-item aktif" data-menu="DNC-M1">
+        <svg class="dnc-ikon"><use href="#icon-dashboard"></use></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="dnc-tab-hp-item" data-menu="DNC-M2">
+        <svg class="dnc-ikon"><use href="#icon-wallet"></use></svg>
+        <span>Modal</span>
+      </button>
+      <button type="button" class="dnc-tab-hp-item" data-menu="DNC-M3">
+        <svg class="dnc-ikon"><use href="#icon-box"></use></svg>
+        <span>Produk</span>
+      </button>
+      <button type="button" class="dnc-tab-hp-item" data-menu="DNC-M4">
+        <svg class="dnc-ikon"><use href="#icon-receipt"></use></svg>
+        <span>Jual</span>
+      </button>
+      <button type="button" class="dnc-tab-hp-item" data-menu="DNC-M5">
+        <svg class="dnc-ikon"><use href="#icon-target"></use></svg>
+        <span>BEP</span>
+      </button>
+    </nav>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_APP_SHELL ===== -->
+
+  <!-- ===== BLOK: DNC_MODAL_DAN_TOAST ===== -->
+  <div id="dnc-modal-form" class="dnc-modal-overlay dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-modal-judul">
+    <div class="dnc-modal">
+      <div class="dnc-modal-header">
+        <h2 id="dnc-modal-judul" class="dnc-modal-judul">Formulir Data</h2>
+        <button type="button" id="dnc-modal-tutup" class="dnc-modal-tutup" aria-label="Tutup modal">
+          <svg class="dnc-ikon"><use href="#icon-close"></use></svg>
+        </button>
+      </div>
+      <form id="dnc-modal-form-el" class="dnc-modal-form-wadah" novalidate>
+        <div id="dnc-modal-fields" class="dnc-modal-body"></div>
+        <div class="dnc-modal-footer">
+          <button type="button" id="dnc-modal-batal" class="dnc-tombol dnc-tombol-sekunder">Batal</button>
+          <button type="submit" id="dnc-modal-simpan" class="dnc-tombol dnc-tombol-primer">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="dnc-modal-konfirmasi" class="dnc-modal-overlay dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-konfirmasi-judul">
+    <div class="dnc-modal dnc-modal-konfirmasi">
+      <div class="dnc-modal-header">
+        <h2 id="dnc-konfirmasi-judul" class="dnc-modal-judul">Konfirmasi Hapus</h2>
+        <button type="button" id="dnc-konfirmasi-tutup" class="dnc-modal-tutup" aria-label="Tutup konfirmasi">
+          <svg class="dnc-ikon"><use href="#icon-close"></use></svg>
+        </button>
+      </div>
+      <div class="dnc-modal-body">
+        <p id="dnc-konfirmasi-pesan" class="dnc-teks-redup">Apakah Anda yakin ingin menghapus data ini?</p>
+      </div>
+      <div class="dnc-modal-footer">
+        <button type="button" id="dnc-konfirmasi-batal" class="dnc-tombol dnc-tombol-sekunder">Batal</button>
+        <button type="button" id="dnc-konfirmasi-ya" class="dnc-tombol dnc-tombol-bahaya">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dnc-toast-container" class="dnc-toast-container" aria-live="polite"></div>
+  <!-- ===== AKHIR BLOK: DNC_MODAL_DAN_TOAST ===== -->
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
