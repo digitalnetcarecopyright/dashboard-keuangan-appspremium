@@ -1138,7 +1138,166 @@ textarea {
   border-left-color: var(--accent);
 }
 
-/* Mode Cetak Laporan Laba Rugi (DNC-F16) */
+/* Kartu Banner Progres BEP Dashboard (DNC-M1) */
+.dnc-kartu-bep-banner {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dnc-bep-banner-atas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dnc-bep-banner-angka {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dnc-bep-rumus-chip {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--table-head);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+/* Panel Input Harga + Upload Bukti TF & OCR (DNC-M4) */
+.dnc-harga-upload-panel {
+  background: var(--table-head);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dnc-upload-baris {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dnc-upload-input-tersembunyi {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dnc-upload-label-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--primary);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.dnc-upload-label-btn:hover {
+  background: var(--badge-ok-bg);
+}
+
+.dnc-ocr-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dnc-ocr-status.memindai {
+  color: var(--badge-warn-text);
+}
+
+.dnc-ocr-status.sukses {
+  color: var(--secondary);
+}
+
+.dnc-ocr-status.gagal {
+  color: var(--danger);
+}
+
+.dnc-upload-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.dnc-upload-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.dnc-upload-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dnc-link-bukti {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.dnc-info-auto-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--badge-ok-bg);
+  border: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+/* Mode Cetak */
+
 @media print {
   .dnc-sidebar,
   .dnc-bilah-atas-hp,
@@ -1320,8 +1479,8 @@ textarea {
     backdrop-filter: blur(8px);
     border-top: 1px solid var(--border);
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .dnc-tab-hp-item {

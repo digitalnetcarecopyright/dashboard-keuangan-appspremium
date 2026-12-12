@@ -16,8 +16,8 @@ const firebaseConfig = {
 const COLLECTIONS = {
   pengguna: 'pengguna',
   modalBiaya: 'modal_biaya',
-  produk: 'produk',
-  penjualan: 'penjualan'
+  penjualan: 'penjualan',
+  pengaturan: 'pengaturan'
 };
 // ===== AKHIR BLOK: DNC_CONFIG =====
 
@@ -152,22 +152,121 @@ function muatChartJs() {
   return _chartJsPromise;
 }
 
+let _tesseractPromise = null;
+function muatTesseractJs() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (_tesseractPromise) return _tesseractPromise;
+  _tesseractPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = () => resolve(window.Tesseract);
+    s.onerror = () => reject(new Error('Gagal memuat mesin OCR pembaca bukti transfer.'));
+    document.head.appendChild(s);
+  });
+  return _tesseractPromise;
+}
+
+function ekstrakNominalDariTeksOcr(teksOcr) {
+  if (!teksOcr) return null;
+  const bersih = String(teksOcr).replace(/\r/g, '\n');
+  const parseKandidat = str => {
+    let s = String(str || '').trim();
+    s = s.replace(/[.,]\d{2}$/, '');
+    const digit = s.replace(/[^\d]/g, '');
+    if (!digit || digit.length < 3 || digit.length > 10) return null;
+    if (digit.startsWith('0')) return null;
+    const val = Number(digit);
+    if (!Number.isFinite(val) || val < 100 || (val >= 1990 && val <= 2100)) return null;
+    return val;
+  };
+
+  const prioritas = [];
+  const regexRp = /(?:rp\.?|idr)\s*([\d][\d.,\s]{1,16})/gi;
+  let m;
+  while ((m = regexRp.exec(bersih)) !== null) {
+    const n = parseKandidat(m[1]);
+    if (n) prioritas.push(n);
+  }
+  if (prioritas.length) return Math.max(...prioritas);
+
+  const baris = bersih.split('\n');
+  const kataKunci = /(total|nominal|jumlah|transfer|bayar|tagihan|amount|nilai)/i;
+  const dariKunci = [];
+  baris.forEach((b, idx) => {
+    if (kataKunci.test(b)) {
+      const gabung = `${b} ${baris[idx + 1] || ''}`;
+      const cocok = gabung.match(/\b\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?\b/g) || [];
+      cocok.forEach(c => {
+        const n = parseKandidat(c);
+        if (n) dariKunci.push(n);
+      });
+    }
+  });
+  if (dariKunci.length) return Math.max(...dariKunci);
+
+  const umum = [];
+  const cocokUmum = bersih.match(/\b\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?\b/g) || [];
+  cocokUmum.forEach(c => {
+    const n = parseKandidat(c);
+    if (n) umum.push(n);
+  });
+  return umum.length ? Math.max(...umum) : null;
+}
+
+function kompresGambarKeBase64(file, maxDim = 1280, kualitas = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak didukung.'));
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const rasio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * rasio);
+          h = Math.round(h * rasio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', kualitas);
+        resolve({
+          dataUrl,
+          base64: dataUrl.split(',')[1] || '',
+          mimeType: 'image/jpeg',
+          namaFile: (file.name || 'bukti-tf.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 const stateMemori = {
   modalBiaya: [],
-  produk: [],
   penjualan: [],
+  pengaturanDrive: {
+    aktif: false,
+    urlWebhookDrive: '',
+    folderIdBeli: '',
+    folderIdJual: ''
+  },
+  draftBukti: { beli: null, jual: null },
   menuAktif: 'DNC-M1',
   grafikBulanan: null,
-  grafikBep: null,
-  ringkasanBepTerakhir: { sisaModal: 0, biayaTetapPeriode: 0 }
+  grafikBep: null
 };
 
 const sudahDimuat = {
   'DNC-M1': false,
   'DNC-M2': false,
-  'DNC-M3': false,
   'DNC-M4': false,
-  'DNC-M5': false
+  'PENGATURAN': false
 };
 
 function tandaiPerluMuatUlang(daftarMenu) {
@@ -293,7 +392,7 @@ const memoriPreview = IS_PREVIEW ? {
       dibuat: '2026-01-03T08:00:00.000Z',
       tanggal: '2026-01-03',
       kategori: 'Modal Awal',
-      namaPos: 'Pembelian Mesin Espresso & Perlengkapan Kedai',
+      namaPos: 'Pembelian Mesin & Perlengkapan Usaha',
       nominal: 8500000,
       keterangan: 'Investasi peralatan utama usaha'
     },
@@ -307,64 +406,43 @@ const memoriPreview = IS_PREVIEW ? {
       keterangan: 'Operasional tetap bulanan'
     }
   ],
-  produk: [
-    {
-      id: 'prd-01',
-      dibuat: '2026-01-04T08:30:00.000Z',
-      kodeProduk: 'PRD-001',
-      namaProduk: 'Kopi Susu Gula Aren 250ml',
-      kategori: 'Minuman',
-      satuan: 'Botol',
-      hpp: 9500,
-      hargaJual: 22000,
-      statusAktif: true
-    },
-    {
-      id: 'prd-02',
-      dibuat: '2026-01-04T08:35:00.000Z',
-      kodeProduk: 'PRD-002',
-      namaProduk: 'Kue Kering Nastar Toples',
-      kategori: 'Makanan',
-      satuan: 'Toples',
-      hpp: 38000,
-      hargaJual: 65000,
-      statusAktif: true
-    }
-  ],
   penjualan: [
     {
       id: 'pj-01',
       dibuat: '2026-01-20T11:00:00.000Z',
       nomorTransaksi: 'TRX-20260120-001',
       tanggal: '2026-01-20',
-      produkId: 'prd-01',
-      namaProduk: 'Kopi Susu Gula Aren 250ml',
-      jumlah: 140,
-      hppSatuan: 9500,
-      hargaJualSatuan: 22000,
-      diskon: 50000,
-      totalPenjualan: 3030000,
+      namaProduk: 'Paket Kopi Susu 250ml',
+      hargaBeli: 1330000,
+      hargaJual: 3030000,
       totalHpp: 1330000,
+      totalPenjualan: 3030000,
       labaKotor: 1700000,
-      metodePembayaran: 'QRIS',
-      catatan: 'Penjualan minggu ketiga Januari'
+      buktiBeliUrl: '',
+      buktiJualUrl: ''
     },
     {
       id: 'pj-02',
       dibuat: '2026-02-14T15:20:00.000Z',
       nomorTransaksi: 'TRX-20260214-002',
       tanggal: '2026-02-14',
-      produkId: 'prd-02',
-      namaProduk: 'Kue Kering Nastar Toples',
-      jumlah: 80,
-      hppSatuan: 38000,
-      hargaJualSatuan: 65000,
-      diskon: 0,
-      totalPenjualan: 5200000,
+      namaProduk: 'Paket Kue Kering Nastar',
+      hargaBeli: 3040000,
+      hargaJual: 5200000,
       totalHpp: 3040000,
+      totalPenjualan: 5200000,
       labaKotor: 2160000,
-      metodePembayaran: 'Transfer',
-      catatan: 'Pesanan hampers Februari'
+      buktiBeliUrl: '',
+      buktiJualUrl: ''
+    }
+  ],
+  pengaturan: [
+    {
+      id: 'gdrive',
+      aktif: false,
+      urlWebhookDrive: '',
+      folderIdBeli: '',
+      folderIdJual: ''
     }
   ]
 } : null;
@@ -477,6 +555,31 @@ async function dbDelete(namaKoleksi, id) {
   await fbMod.deleteDoc(fbMod.doc(fbDb, namaKoleksi, id));
   return true;
 }
+
+async function dbGetDoc(namaKoleksi, docId) {
+  if (IS_PREVIEW) {
+    return (memoriPreview[namaKoleksi] || []).find(x => x.id === docId) || null;
+  }
+  await inisialisasiFirebaseJikaProduksi();
+  const snap = await fbMod.getDoc(fbMod.doc(fbDb, namaKoleksi, docId));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+async function dbSetDoc(namaKoleksi, docId, payload) {
+  const diperbarui = new Date().toISOString();
+  if (IS_PREVIEW) {
+    if (!memoriPreview[namaKoleksi]) memoriPreview[namaKoleksi] = [];
+    const idx = memoriPreview[namaKoleksi].findIndex(x => x.id === docId);
+    const dataBaru = { ...payload, id: docId, diperbarui };
+    if (idx === -1) memoriPreview[namaKoleksi].push(dataBaru);
+    else memoriPreview[namaKoleksi][idx] = dataBaru;
+    return dataBaru;
+  }
+  await inisialisasiFirebaseJikaProduksi();
+  const dataSimpan = { ...payload, id: docId, diperbarui };
+  await fbMod.setDoc(fbMod.doc(fbDb, namaKoleksi, docId), dataSimpan, { merge: true });
+  return dataSimpan;
+}
 // ===== AKHIR BLOK: DNC_DATA_LAYER =====
 
 // ===== BLOK: DNC_AUTH =====
@@ -570,9 +673,10 @@ async function keluarAplikasi() {
   }
   penggunaAktif = null;
   stateMemori.modalBiaya = [];
-  stateMemori.produk = [];
   stateMemori.penjualan = [];
-  tandaiPerluMuatUlang(['DNC-M1', 'DNC-M2', 'DNC-M3', 'DNC-M4', 'DNC-M5']);
+  stateMemori.draftBukti = { beli: null, jual: null };
+  stateMemori.pengaturanDrive = { aktif: false, urlWebhookDrive: '', folderIdBeli: '', folderIdJual: '' };
+  tandaiPerluMuatUlang(['DNC-M1', 'DNC-M2', 'DNC-M4', 'PENGATURAN']);
   document.getElementById('form-login').reset();
   tampilkanLayarLogin();
   tampilkanToast('Anda telah keluar dari sistem.');
@@ -580,10 +684,18 @@ async function keluarAplikasi() {
 // ===== AKHIR BLOK: DNC_AUTH =====
 
 // ===== BLOK: DNC_M1_DASHBOARD =====
+function ambilHargaBeliItem(x) {
+  return angkaAman(x.hargaBeli !== undefined ? x.hargaBeli : x.totalHpp);
+}
+
+function ambilHargaJualItem(x) {
+  return angkaAman(x.hargaJual !== undefined ? x.hargaJual : x.totalPenjualan);
+}
+
 async function pastikanSemuaDataDimuat(paksa = false) {
   const perluModal = paksa || !sudahDimuat['DNC-M2'];
-  const perluProduk = paksa || !sudahDimuat['DNC-M3'];
   const perluJual = paksa || !sudahDimuat['DNC-M4'];
+  const perluDrive = paksa || !sudahDimuat['PENGATURAN'];
 
   const tugas = [];
   if (perluModal) {
@@ -592,22 +704,19 @@ async function pastikanSemuaDataDimuat(paksa = false) {
       sudahDimuat['DNC-M2'] = true;
     }));
   }
-  if (perluProduk) {
-    tugas.push(dbList(COLLECTIONS.produk, { limitCount: 300 }).then(d => {
-      stateMemori.produk = d;
-      sudahDimuat['DNC-M3'] = true;
-    }));
-  }
   if (perluJual) {
     tugas.push(dbList(COLLECTIONS.penjualan, { limitCount: 500 }).then(d => {
       stateMemori.penjualan = d;
       sudahDimuat['DNC-M4'] = true;
     }));
   }
+  if (perluDrive) {
+    tugas.push(muatPengaturanDrive(paksa).catch(() => {}));
+  }
   if (tugas.length) await Promise.all(tugas);
 }
 
-function hitungRingkasanFinansial(mulai = '', akhir = '') {
+function hitungRingkasanFinansial() {
   const modalSemua = stateMemori.modalBiaya;
   const jualSemua = stateMemori.penjualan;
 
@@ -615,37 +724,28 @@ function hitungRingkasanFinansial(mulai = '', akhir = '') {
     .filter(x => x.kategori === 'Modal Awal' || x.kategori === 'Tambahan Modal')
     .reduce((s, x) => s + angkaAman(x.nominal), 0);
 
-  const modalPeriode = modalSemua.filter(x => dalamRentangTanggal(x.tanggal, mulai, akhir));
-  const jualPeriode = jualSemua.filter(x => dalamRentangTanggal(x.tanggal, mulai, akhir));
-
-  const totalBiayaTetap = modalPeriode
-    .filter(x => x.kategori === 'Biaya Tetap')
-    .reduce((s, x) => s + angkaAman(x.nominal), 0);
-  const totalBiayaVariabel = modalPeriode
-    .filter(x => x.kategori === 'Biaya Variabel Operasional')
-    .reduce((s, x) => s + angkaAman(x.nominal), 0);
-
-  const totalPenjualan = jualPeriode.reduce((s, x) => s + angkaAman(x.totalPenjualan), 0);
-  const totalHpp = jualPeriode.reduce((s, x) => s + angkaAman(x.totalHpp), 0);
-  const labaKotor = totalPenjualan - totalHpp;
-  const labaBersih = labaKotor - totalBiayaTetap - totalBiayaVariabel;
-
-  // Kumulatif keseluruhan untuk BEP Modal Investasi
   const semuaBiayaTetap = modalSemua
     .filter(x => x.kategori === 'Biaya Tetap')
     .reduce((s, x) => s + angkaAman(x.nominal), 0);
   const semuaBiayaVariabel = modalSemua
     .filter(x => x.kategori === 'Biaya Variabel Operasional')
     .reduce((s, x) => s + angkaAman(x.nominal), 0);
-  const semuaPenjualan = jualSemua.reduce((s, x) => s + angkaAman(x.totalPenjualan), 0);
-  const semuaHpp = jualSemua.reduce((s, x) => s + angkaAman(x.totalHpp), 0);
-  const labaBersihKumulatif = (semuaPenjualan - semuaHpp) - semuaBiayaTetap - semuaBiayaVariabel;
+  const semuaBiayaOperasional = semuaBiayaTetap + semuaBiayaVariabel;
 
+  const semuaHargaBeli = jualSemua.reduce((s, x) => s + ambilHargaBeliItem(x), 0);
+  const semuaPenjualan = jualSemua.reduce((s, x) => s + ambilHargaJualItem(x), 0);
+  const labaKotorKumulatif = semuaPenjualan - semuaHargaBeli;
+  const labaBersihKumulatif = labaKotorKumulatif - semuaBiayaOperasional;
+
+  // Progres BEP dihitung dari Modal, Harga Beli, Harga Jual, dan Laba Bersih
   let progresBep = 0;
   let statusBep = 'Belum BEP';
-  let sisaModal = totalModalInvestasi;
+  let sisaModal = 0;
+  let basisTargetBep = totalModalInvestasi;
+  let rumusRincian = '';
 
   if (totalModalInvestasi > 0) {
+    basisTargetBep = totalModalInvestasi;
     if (labaBersihKumulatif >= totalModalInvestasi) {
       statusBep = 'Sudah BEP';
       sisaModal = 0;
@@ -659,24 +759,32 @@ function hitungRingkasanFinansial(mulai = '', akhir = '') {
       progresBep = (labaBersihKumulatif / totalModalInvestasi) * 100;
       sisaModal = totalModalInvestasi - labaBersihKumulatif;
     }
+    rumusRincian = `Laba Bersih ${formatRupiah(labaBersihKumulatif)} (Jual ${formatRupiah(semuaPenjualan)} - Beli ${formatRupiah(semuaHargaBeli)} - Ops ${formatRupiah(semuaBiayaOperasional)}) / Modal ${formatRupiah(totalModalInvestasi)}`;
+  } else if (semuaHargaBeli > 0 || semuaBiayaOperasional > 0) {
+    basisTargetBep = semuaHargaBeli + semuaBiayaOperasional;
+    progresBep = basisTargetBep > 0 ? Math.max(0, (semuaPenjualan / basisTargetBep) * 100) : 0;
+    statusBep = semuaPenjualan >= basisTargetBep ? 'Sudah BEP' : 'Belum BEP';
+    sisaModal = Math.max(0, basisTargetBep - semuaPenjualan);
+    rumusRincian = `Jual ${formatRupiah(semuaPenjualan)} / (Harga Beli ${formatRupiah(semuaHargaBeli)} + Ops ${formatRupiah(semuaBiayaOperasional)}) | Laba Bersih ${formatRupiah(labaBersihKumulatif)}`;
   } else {
-    statusBep = 'Modal Belum Dicatat';
+    statusBep = 'Belum Ada Data';
     progresBep = 0;
     sisaModal = 0;
+    rumusRincian = 'Catat Modal & Input Penjualan untuk menghitung Progres BEP';
   }
 
-  // Rekap bulanan untuk grafik & rata-rata laba bersih bulanan
+  // Rekap bulanan untuk grafik
   const petaBulan = {};
   const pastikanBulan = ym => {
     if (!ym) return;
-    if (!petaBulan[ym]) petaBulan[ym] = { penjualan: 0, hpp: 0, operasional: 0 };
+    if (!petaBulan[ym]) petaBulan[ym] = { penjualan: 0, beli: 0, operasional: 0 };
   };
   jualSemua.forEach(x => {
     const ym = String(x.tanggal || '').slice(0, 7);
     if (!ym) return;
     pastikanBulan(ym);
-    petaBulan[ym].penjualan += angkaAman(x.totalPenjualan);
-    petaBulan[ym].hpp += angkaAman(x.totalHpp);
+    petaBulan[ym].penjualan += ambilHargaJualItem(x);
+    petaBulan[ym].beli += ambilHargaBeliItem(x);
   });
   modalSemua.forEach(x => {
     if (x.kategori !== 'Biaya Tetap' && x.kategori !== 'Biaya Variabel Operasional') return;
@@ -690,7 +798,7 @@ function hitungRingkasanFinansial(mulai = '', akhir = '') {
   let akumulasi = 0;
   const seriBulanan = daftarBulan.map(ym => {
     const d = petaBulan[ym];
-    const totalBiaya = d.hpp + d.operasional;
+    const totalBiaya = d.beli + d.operasional;
     const laba = d.penjualan - totalBiaya;
     akumulasi += laba;
     return {
@@ -703,42 +811,20 @@ function hitungRingkasanFinansial(mulai = '', akhir = '') {
     };
   });
 
-  const rataLabaBulanan = seriBulanan.length > 0 ? (labaBersihKumulatif / seriBulanan.length) : 0;
-  let estimasiBulanTeks = 'Belum dapat diproyeksikan';
-  if (totalModalInvestasi <= 0) {
-    estimasiBulanTeks = 'Catat modal terlebih dahulu';
-  } else if (statusBep === 'Sudah BEP') {
-    estimasiBulanTeks = 'Tercapai (Sudah BEP)';
-  } else if (rataLabaBulanan > 0) {
-    const bln = sisaModal / rataLabaBulanan;
-    estimasiBulanTeks = `± ${bln.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} bulan`;
-  }
-
-  // BEP Operasional (Rupiah) periode terpilih
-  const marginKontribusiTotal = totalPenjualan - totalHpp - totalBiayaVariabel;
-  const rasioMarginKontribusi = totalPenjualan > 0 ? (marginKontribusiTotal / totalPenjualan) : 0;
-  const bepOperasionalRupiah = (totalPenjualan > 0 && rasioMarginKontribusi > 0)
-    ? (totalBiayaTetap / rasioMarginKontribusi)
-    : null;
-
   return {
     totalModalInvestasi,
-    totalBiayaTetap,
-    totalBiayaVariabel,
-    totalPenjualan,
-    totalHpp,
-    labaKotor,
-    labaBersih,
+    semuaHargaBeli,
     semuaPenjualan,
+    semuaBiayaOperasional,
     jumlahTransaksiSemua: jualSemua.length,
+    labaKotorKumulatif,
     labaBersihKumulatif,
     progresBep,
     statusBep,
     sisaModal,
-    estimasiBulanTeks,
-    seriBulanan,
-    rasioMarginKontribusi,
-    bepOperasionalRupiah
+    basisTargetBep,
+    rumusRincian,
+    seriBulanan
   };
 }
 
@@ -746,8 +832,9 @@ async function muatDashboardM1(paksa = false) {
   await pastikanSemuaDataDimuat(paksa);
   const r = hitungRingkasanFinansial();
 
-  // DNC-F1: Kartu KPI
+  // Kartu KPI 4 Kolom
   document.getElementById('kpi-total-modal').textContent = formatRupiah(r.totalModalInvestasi);
+  document.getElementById('kpi-total-beli').textContent = formatRupiah(r.semuaHargaBeli);
   document.getElementById('kpi-total-penjualan').textContent = formatRupiah(r.semuaPenjualan);
   document.getElementById('kpi-total-penjualan-info').textContent = `${r.jumlahTransaksiSemua} transaksi tercatat`;
 
@@ -755,54 +842,66 @@ async function muatDashboardM1(paksa = false) {
   elLaba.textContent = formatRupiah(r.labaBersihKumulatif);
   elLaba.className = `dnc-kpi-nilai ${r.labaBersihKumulatif < 0 ? 'dnc-teks-bahaya' : ''}`;
 
+  // Kartu Banner Progres BEP
   const persenBar = Math.min(100, Math.max(0, r.progresBep));
   document.getElementById('kpi-progres-bep').textContent = formatPersen(r.progresBep);
   document.getElementById('kpi-bep-bar').style.width = `${persenBar}%`;
-  document.getElementById('kpi-sisa-modal').textContent = r.totalModalInvestasi <= 0
-    ? 'Belum ada catatan modal investasi'
-    : (r.statusBep === 'Sudah BEP'
-      ? 'Status: Sudah BEP (Modal kembali 100%)'
-      : `Sisa modal: ${formatRupiah(r.sisaModal)}`);
+
+  const badgeBep = document.getElementById('kpi-bep-status-badge');
+  badgeBep.textContent = r.statusBep;
+  badgeBep.className = `dnc-badge ${r.statusBep === 'Sudah BEP' ? 'dnc-badge-sukses' : 'dnc-badge-peringatan'}`;
+
+  document.getElementById('kpi-sisa-modal').textContent = r.statusBep === 'Sudah BEP'
+    ? 'Status: Sudah BEP (Target balik modal tercapai 100%)'
+    : (r.basisTargetBep <= 0
+      ? 'Belum ada catatan modal maupun transaksi penjualan'
+      : `Sisa target balik modal: ${formatRupiah(r.sisaModal)}`);
+  document.getElementById('kpi-bep-rumus-rincian').textContent = r.rumusRincian;
 
   const ikonBox = document.getElementById('kpi-bep-ikon-box');
   ikonBox.className = `dnc-kpi-ikon ${r.statusBep === 'Sudah BEP' ? '' : 'peringatan'}`;
 
-  // DNC-F4: Tabel Penjualan Terbaru (5 terakhir)
+  // Tabel Penjualan Terbaru (5 terakhir)
   const terbaru = [...stateMemori.penjualan]
-    .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')) || String(b.dibuat || '').localeCompare(String(a.dibuat || '')))
+    .sort((a, b) => String(b.dibuat || '').localeCompare(String(a.dibuat || '')))
     .slice(0, 5);
 
   renderTabelDnc('tbody-dashboard-penjualan', terbaru, [
     { label: 'Tanggal', render: x => formatTanggal(x.tanggal) },
     { label: 'Produk', render: x => esc(x.namaProduk) },
-    { label: 'Total', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(x.totalPenjualan) },
+    { label: 'Total', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(ambilHargaJualItem(x)) },
     {
       label: 'Laba Kotor',
       className: 'dnc-angka dnc-teks-kanan',
-      render: x => `<span class="${angkaAman(x.labaKotor) < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}">${formatRupiah(x.labaKotor)}</span>`
+      render: x => {
+        const laba = ambilHargaJualItem(x) - ambilHargaBeliItem(x);
+        return `<span class="${laba < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}">${formatRupiah(laba)}</span>`;
+      }
     }
   ], 'Belum ada transaksi penjualan');
 
-  // DNC-F4: Peringatan Produk dengan Margin <= 0
+  // Peringatan Margin Penjualan (Harga Jual <= Harga Beli)
   const wadahPeringatan = document.getElementById('list-peringatan-margin');
-  const produkBermasalah = stateMemori.produk.filter(p => (angkaAman(p.hargaJual) - angkaAman(p.hpp)) <= 0);
-  if (produkBermasalah.length === 0) {
-    wadahPeringatan.innerHTML = `<div class="dnc-item-aman">Seluruh produk pada katalog memiliki margin kontribusi positif.</div>`;
+  const transaksiBermasalah = stateMemori.penjualan.filter(x => (ambilHargaJualItem(x) - ambilHargaBeliItem(x)) <= 0);
+  if (transaksiBermasalah.length === 0) {
+    wadahPeringatan.innerHTML = `<div class="dnc-item-aman">Seluruh transaksi penjualan memiliki margin positif (Harga Jual lebih tinggi dari Harga Beli).</div>`;
   } else {
-    wadahPeringatan.innerHTML = produkBermasalah.map(p => {
-      const margin = angkaAman(p.hargaJual) - angkaAman(p.hpp);
+    wadahPeringatan.innerHTML = transaksiBermasalah.slice(0, 6).map(x => {
+      const beli = ambilHargaBeliItem(x);
+      const jual = ambilHargaJualItem(x);
+      const margin = jual - beli;
       return `
         <div class="dnc-item-peringatan">
           <div>
-            <div class="dnc-item-peringatan-nama">${esc(p.namaProduk)} (${esc(p.kodeProduk)})</div>
-            <div class="dnc-item-peringatan-info">HPP ${formatRupiah(p.hpp)} | Harga Jual ${formatRupiah(p.hargaJual)}</div>
+            <div class="dnc-item-peringatan-nama">${esc(x.namaProduk)} (${esc(x.nomorTransaksi || '-')})</div>
+            <div class="dnc-item-peringatan-info">Harga Beli ${formatRupiah(beli)} | Harga Jual ${formatRupiah(jual)}</div>
           </div>
           <span class="dnc-badge dnc-badge-peringatan dnc-angka">Margin ${formatRupiah(margin)}</span>
         </div>`;
     }).join('');
   }
 
-  // DNC-F2 & DNC-F3: Render 2 Grafik Analitik via Chart.js Lazy-Load
+  // Render 2 Grafik Analitik via Chart.js Lazy-Load
   try {
     const Chart = await muatChartJs();
     const labelBulan = r.seriBulanan.length ? r.seriBulanan.map(s => s.label) : ['Belum Ada Data'];
@@ -819,8 +918,8 @@ async function muatDashboardM1(paksa = false) {
       data: {
         labels: labelBulan,
         datasets: [
-          { label: 'Penjualan', data: dataOmzet, backgroundColor: '#16A34A', borderRadius: 6 },
-          { label: 'Biaya & HPP', data: dataBiaya, backgroundColor: '#EAB308', borderRadius: 6 },
+          { label: 'Harga Jual', data: dataOmzet, backgroundColor: '#16A34A', borderRadius: 6 },
+          { label: 'Harga Beli & Ops', data: dataBiaya, backgroundColor: '#EAB308', borderRadius: 6 },
           { label: 'Laba Bersih', data: dataLaba, backgroundColor: '#14532D', borderRadius: 6 }
         ]
       },
@@ -971,7 +1070,7 @@ function bukaFormModalBiaya(itemEdit = null) {
         stateMemori.modalBiaya.unshift(baru);
         tampilkanToast('Data modal & biaya tersimpan.');
       }
-      tandaiPerluMuatUlang(['DNC-M1', 'DNC-M5']);
+      tandaiPerluMuatUlang(['DNC-M1']);
       renderModalBiayaM2();
       return true;
     }
@@ -984,186 +1083,233 @@ function hapusModalBiaya(id) {
   bukaKonfirmasi(`Hapus pos "${item.namaPos}" sebesar ${formatRupiah(item.nominal)}?`, async () => {
     await dbDelete(COLLECTIONS.modalBiaya, id);
     stateMemori.modalBiaya = stateMemori.modalBiaya.filter(x => x.id !== id);
-    tandaiPerluMuatUlang(['DNC-M1', 'DNC-M5']);
+    tandaiPerluMuatUlang(['DNC-M1']);
     renderModalBiayaM2();
     tampilkanToast('Data modal & biaya dihapus.');
   });
 }
 // ===== AKHIR BLOK: DNC_M2_MODAL_BIAYA =====
 
-// ===== BLOK: DNC_M3_PRODUK_HPP =====
-async function muatProdukM3(paksa = false) {
-  if (paksa || !sudahDimuat['DNC-M3']) {
-    stateMemori.produk = await dbList(COLLECTIONS.produk, { limitCount: 300 });
-    sudahDimuat['DNC-M3'] = true;
+// ===== BLOK: DNC_M4_PENJUALAN =====
+function buatNomorTransaksi(tanggalIso) {
+  const tgl = String(tanggalIso || tanggalHariIniIso()).replace(/-/g, '');
+  const d = new Date();
+  const jam = String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0') + String(d.getSeconds()).padStart(2, '0');
+  const acak = String(Math.floor(10 + Math.random() * 90));
+  return `TRX-${tgl}-${jam}${acak}`;
+}
+
+function perbaruiBadgeStatusDrive() {
+  const badge = document.getElementById('status-koneksi-drive');
+  if (!badge) return;
+  const cfg = stateMemori.pengaturanDrive;
+  if (cfg.aktif && cfg.urlWebhookDrive) {
+    badge.textContent = 'Google Drive: Terhubung';
+    badge.className = 'dnc-badge dnc-badge-sukses';
+  } else {
+    badge.textContent = 'Google Drive: Belum Diatur';
+    badge.className = 'dnc-badge dnc-badge-netral';
   }
-  renderProdukM3();
 }
 
-function renderProdukM3() {
-  const kata = teks(document.getElementById('cari-m3').value).trim();
-  const statusFilter = document.getElementById('filter-status-m3').value;
-
-  const hasil = stateMemori.produk.filter(p => {
-    if (statusFilter === 'aktif' && !p.statusAktif) return false;
-    if (statusFilter === 'nonaktif' && p.statusAktif) return false;
-    if (kata && !teks(p.kodeProduk).includes(kata) && !teks(p.namaProduk).includes(kata)) return false;
-    return true;
-  });
-
-  renderTabelDnc('tbody-m3', hasil, [
-    { label: 'Kode', render: x => `<strong>${esc(x.kodeProduk)}</strong>` },
-    { label: 'Nama Produk', render: x => esc(x.namaProduk) },
-    { label: 'Kategori', render: x => esc(x.kategori || '-') },
-    { label: 'Satuan', render: x => esc(x.satuan) },
-    { label: 'HPP / Unit', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(x.hpp) },
-    { label: 'Harga Jual', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(x.hargaJual) },
-    {
-      label: 'Margin Kontribusi',
-      className: 'dnc-angka dnc-teks-kanan',
-      render: x => {
-        const margin = angkaAman(x.hargaJual) - angkaAman(x.hpp);
-        const persen = angkaAman(x.hargaJual) > 0 ? (margin / angkaAman(x.hargaJual)) * 100 : 0;
-        const kelas = margin <= 0 ? 'dnc-badge-peringatan' : 'dnc-badge-sukses';
-        return `<span class="dnc-badge ${kelas}">${formatRupiah(margin)} (${formatPersen(persen)})</span>`;
-      }
-    },
-    {
-      label: 'Status',
-      render: x => x.statusAktif
-        ? `<span class="dnc-badge dnc-badge-sukses">Aktif</span>`
-        : `<span class="dnc-badge dnc-badge-netral">Nonaktif</span>`
-    },
-    {
-      label: 'Aksi',
-      className: 'dnc-sel-aksi dnc-teks-kanan',
-      render: x => `
-        <div class="dnc-grup-aksi-baris">
-          <button type="button" class="dnc-tombol dnc-tombol-sekunder dnc-tombol-aksi" data-aksi="ubah-m3" data-id="${esc(x.id)}">Ubah</button>
-          <button type="button" class="dnc-tombol dnc-tombol-teks-bahaya dnc-tombol-aksi" data-aksi="hapus-m3" data-id="${esc(x.id)}">Hapus</button>
-        </div>`
-    }
-  ]);
+async function muatPengaturanDrive(paksa = false) {
+  if (!paksa && sudahDimuat['PENGATURAN']) {
+    perbaruiBadgeStatusDrive();
+    return;
+  }
+  const doc = await dbGetDoc(COLLECTIONS.pengaturan, 'gdrive');
+  if (doc) {
+    stateMemori.pengaturanDrive = {
+      aktif: Boolean(doc.aktif),
+      urlWebhookDrive: String(doc.urlWebhookDrive || '').trim(),
+      folderIdBeli: String(doc.folderIdBeli || '').trim(),
+      folderIdJual: String(doc.folderIdJual || '').trim()
+    };
+  }
+  sudahDimuat['PENGATURAN'] = true;
+  perbaruiBadgeStatusDrive();
 }
 
-function bukaFormProduk(itemEdit = null) {
+function bukaModalPengaturanDrive() {
+  const cfg = stateMemori.pengaturanDrive;
   bukaModalFormDnc({
-    judul: itemEdit ? 'Ubah Produk & HPP' : 'Tambah Produk & HPP',
+    judul: 'Pengaturan Google Drive (Arsip Bukti TF)',
+    teksSimpan: 'Simpan Pengaturan',
     fields: [
-      { name: 'kodeProduk', label: 'Kode Produk', type: 'text', value: itemEdit ? itemEdit.kodeProduk : '', placeholder: 'Contoh: PRD-003', required: true },
-      { name: 'namaProduk', label: 'Nama Produk', type: 'text', value: itemEdit ? itemEdit.namaProduk : '', placeholder: 'Nama produk atau layanan', required: true },
-      { name: 'kategori', label: 'Kategori (Opsional)', type: 'text', value: itemEdit ? itemEdit.kategori : '', placeholder: 'Contoh: Minuman, Makanan, Jasa' },
-      { name: 'satuan', label: 'Satuan', type: 'text', value: itemEdit ? itemEdit.satuan : 'Pcs', placeholder: 'Contoh: Pcs, Box, Paket', required: true },
-      { name: 'hpp', label: 'HPP per Unit (Rp)', type: 'number', min: 0, step: 100, value: itemEdit ? itemEdit.hpp : '', required: true },
-      { name: 'hargaJual', label: 'Harga Jual per Unit (Rp)', type: 'number', min: 0, step: 100, value: itemEdit ? itemEdit.hargaJual : '', required: true },
       {
-        name: 'statusAktif',
-        label: 'Status Produk',
+        name: 'aktif',
+        label: 'Status Penyimpanan Google Drive',
         type: 'select',
         isBoolean: true,
-        options: [{ value: 'true', label: 'Aktif' }, { value: 'false', label: 'Nonaktif' }],
-        value: itemEdit ? String(Boolean(itemEdit.statusAktif)) : 'true',
+        options: [
+          { value: 'true', label: 'Aktif (Simpan gambar ke Google Drive)' },
+          { value: 'false', label: 'Nonaktif (Hanya deteksi angka OCR)' }
+        ],
+        value: String(Boolean(cfg.aktif)),
         required: true
+      },
+      {
+        name: 'urlWebhookDrive',
+        label: 'URL Web App Google Apps Script Bridge',
+        type: 'url',
+        value: cfg.urlWebhookDrive || '',
+        placeholder: 'https://script.google.com/macros/s/.../exec'
+      },
+      {
+        name: 'folderIdBeli',
+        label: 'ID Folder Google Drive (Bukti TF Harga Beli)',
+        type: 'text',
+        value: cfg.folderIdBeli || '',
+        placeholder: 'Opsional: tempel ID folder khusus bukti beli'
+      },
+      {
+        name: 'folderIdJual',
+        label: 'ID Folder Google Drive (Bukti TF Harga Jual)',
+        type: 'text',
+        value: cfg.folderIdJual || '',
+        placeholder: 'Opsional: tempel ID folder khusus bukti jual'
       }
     ],
     onSubmit: async data => {
-      if (!data.kodeProduk || !data.namaProduk || !data.satuan) {
-        tampilkanToast('Kode Produk, Nama Produk, dan Satuan wajib diisi.', 'error');
+      if (data.aktif && !data.urlWebhookDrive) {
+        tampilkanToast('Isi URL Web App Google Apps Script Bridge terlebih dahulu untuk mengaktifkan arsip Drive.', 'error');
         return false;
       }
-      if (data.hpp < 0 || data.hargaJual < 0) {
-        tampilkanToast('HPP dan Harga Jual tidak boleh bernilai negatif.', 'error');
-        return false;
-      }
-      const duplikat = await dbCekUnik(COLLECTIONS.produk, 'kodeProduk', data.kodeProduk, itemEdit ? itemEdit.id : null);
-      if (duplikat) {
-        tampilkanToast(`Kode produk "${data.kodeProduk}" sudah terdaftar.`, 'error');
-        return false;
-      }
-
-      if (itemEdit) {
-        await dbUpdate(COLLECTIONS.produk, itemEdit.id, data);
-        const idx = stateMemori.produk.findIndex(x => x.id === itemEdit.id);
-        if (idx !== -1) stateMemori.produk[idx] = { ...stateMemori.produk[idx], ...data };
-        tampilkanToast('Data produk diperbarui.');
-      } else {
-        const baru = await dbCreate(COLLECTIONS.produk, data);
-        stateMemori.produk.unshift(baru);
-        tampilkanToast('Produk baru berhasil ditambahkan.');
-      }
-      tandaiPerluMuatUlang(['DNC-M1', 'DNC-M4', 'DNC-M5']);
-      renderProdukM3();
+      await dbSetDoc(COLLECTIONS.pengaturan, 'gdrive', {
+        aktif: Boolean(data.aktif),
+        urlWebhookDrive: data.urlWebhookDrive,
+        folderIdBeli: data.folderIdBeli,
+        folderIdJual: data.folderIdJual
+      });
+      stateMemori.pengaturanDrive = {
+        aktif: Boolean(data.aktif),
+        urlWebhookDrive: data.urlWebhookDrive,
+        folderIdBeli: data.folderIdBeli,
+        folderIdJual: data.folderIdJual
+      };
+      sudahDimuat['PENGATURAN'] = true;
+      perbaruiBadgeStatusDrive();
+      tampilkanToast('Pengaturan Google Drive berhasil disimpan.');
       return true;
     }
   });
 }
 
-function hapusProduk(id) {
-  const item = stateMemori.produk.find(x => x.id === id);
-  if (!item) return;
-  bukaKonfirmasi(`Hapus produk "${item.namaProduk}" (${item.kodeProduk})?`, async () => {
-    const dipakai = await dbCekRelasiDipakai(COLLECTIONS.penjualan, 'produkId', id);
-    if (dipakai) {
-      tampilkanToast('Produk sudah memiliki histori transaksi penjualan. Ubah status menjadi Nonaktif sebagai gantinya.', 'warning');
-      return;
+function renderPreviewBukti(jenis) {
+  const box = document.getElementById(`preview-bukti-${jenis}`);
+  const draft = stateMemori.draftBukti[jenis];
+  if (!box) return;
+  if (!draft) {
+    box.classList.add('dnc-disembunyikan');
+    box.innerHTML = '';
+    return;
+  }
+  box.classList.remove('dnc-disembunyikan');
+  box.innerHTML = `
+    <img class="dnc-upload-thumb" src="${draft.dataUrl}" alt="Pratinjau bukti transfer">
+    <div class="dnc-upload-meta">${esc(draft.namaFile)}</div>
+    <button type="button" class="dnc-tombol dnc-tombol-teks-bahaya dnc-tombol-aksi" data-hapus-draft="${esc(jenis)}">Hapus</button>
+  `;
+}
+
+function resetDraftBukti(jenis) {
+  stateMemori.draftBukti[jenis] = null;
+  const inpFile = document.getElementById(`jual-bukti-${jenis}`);
+  if (inpFile) inpFile.value = '';
+  const statusEl = document.getElementById(`ocr-status-${jenis}`);
+  if (statusEl) {
+    statusEl.textContent = 'Opsional: scan angka otomatis';
+    statusEl.className = 'dnc-ocr-status';
+  }
+  renderPreviewBukti(jenis);
+}
+
+async function tanganiUploadBuktiTf(jenis, file) {
+  if (!file) return;
+  if (!String(file.type || '').startsWith('image/')) {
+    tampilkanToast('File bukti transfer wajib berupa gambar (JPG/PNG/WebP).', 'error');
+    return;
+  }
+  const statusEl = document.getElementById(`ocr-status-${jenis}`);
+  const inpNominal = document.getElementById(jenis === 'beli' ? 'jual-harga-beli' : 'jual-harga-jual');
+
+  try {
+    statusEl.textContent = 'Memproses gambar...';
+    statusEl.className = 'dnc-ocr-status memindai';
+    const hasilKompres = await kompresGambarKeBase64(file);
+    stateMemori.draftBukti[jenis] = hasilKompres;
+    renderPreviewBukti(jenis);
+
+    statusEl.textContent = 'Memindai angka bukti TF (OCR)...';
+    const Tesseract = await muatTesseractJs();
+    const res = await Tesseract.recognize(hasilKompres.dataUrl, 'eng+ind');
+    const teksTerbaca = res && res.data ? res.data.text : '';
+    const nominal = ekstrakNominalDariTeksOcr(teksTerbaca);
+
+    if (nominal && nominal > 0) {
+      inpNominal.value = nominal;
+      perbaruiPratinjauPenjualan();
+      statusEl.textContent = `Angka terdeteksi: ${formatRupiah(nominal)}`;
+      statusEl.className = 'dnc-ocr-status sukses';
+      tampilkanToast(`Nominal ${jenis === 'beli' ? 'Harga Beli' : 'Harga Jual'} terdeteksi: ${formatRupiah(nominal)}`);
+    } else {
+      statusEl.textContent = 'Angka belum terbaca, ketik manual (gambar siap diarsipkan)';
+      statusEl.className = 'dnc-ocr-status gagal';
     }
-    await dbDelete(COLLECTIONS.produk, id);
-    stateMemori.produk = stateMemori.produk.filter(x => x.id !== id);
-    tandaiPerluMuatUlang(['DNC-M1', 'DNC-M4', 'DNC-M5']);
-    renderProdukM3();
-    tampilkanToast('Produk berhasil dihapus.');
+  } catch (err) {
+    statusEl.textContent = 'Gagal memindai angka, silakan ketik manual';
+    statusEl.className = 'dnc-ocr-status gagal';
+    tampilkanToast(err.message || 'Gagal membaca gambar bukti TF.', 'warning');
+  }
+}
+
+async function uploadBuktiKeDrive(jenis, nomorTransaksi, namaProduk) {
+  const draft = stateMemori.draftBukti[jenis];
+  const cfg = stateMemori.pengaturanDrive;
+  if (!draft || !cfg.aktif || !cfg.urlWebhookDrive) return '';
+  if (IS_PREVIEW) return '';
+
+  const folderId = jenis === 'beli' ? cfg.folderIdBeli : cfg.folderIdJual;
+  const slugProduk = String(namaProduk || 'produk').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 32);
+  const namaFileDrive = `${nomorTransaksi}_${jenis.toUpperCase()}_${slugProduk}.jpg`;
+
+  const resp = await fetch(cfg.urlWebhookDrive, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'uploadBukti',
+      jenis,
+      folderId: folderId || '',
+      fileName: namaFileDrive,
+      mimeType: draft.mimeType,
+      base64: draft.base64
+    })
   });
-}
-// ===== AKHIR BLOK: DNC_M3_PRODUK_HPP =====
-
-// ===== BLOK: DNC_M4_PENJUALAN =====
-function buatNomorTransaksi(tanggalIso) {
-  const tgl = String(tanggalIso || tanggalHariIniIso()).replace(/-/g, '');
-  const acak = String(Math.floor(100 + Math.random() * 900));
-  return `TRX-${tgl}-${acak}`;
-}
-
-function isiDropdownProdukPenjualan() {
-  const sel = document.getElementById('jual-produk');
-  const aktif = stateMemori.produk.filter(p => p.statusAktif);
-  const pilihanSekarang = sel.value;
-  sel.innerHTML = `<option value="">-- Pilih Produk Aktif --</option>` + aktif.map(p =>
-    `<option value="${esc(p.id)}">${esc(p.kodeProduk)} - ${esc(p.namaProduk)} (${formatRupiah(p.hargaJual)})</option>`
-  ).join('');
-  if (aktif.some(p => p.id === pilihanSekarang)) sel.value = pilihanSekarang;
+  const textResp = await resp.text();
+  let json;
+  try { json = JSON.parse(textResp); }
+  catch (_) { throw new Error('Respon Google Drive Bridge tidak valid.'); }
+  if (!json || !json.ok || !json.url) {
+    throw new Error((json && json.message) || 'Gagal mengunggah bukti TF ke Google Drive.');
+  }
+  return json.url;
 }
 
 function perbaruiPratinjauPenjualan() {
-  const produkId = document.getElementById('jual-produk').value;
-  const jumlah = Math.max(0, angkaAman(document.getElementById('jual-jumlah').value));
-  const diskon = Math.max(0, angkaAman(document.getElementById('jual-diskon').value));
-  const p = stateMemori.produk.find(x => x.id === produkId);
+  const hargaBeli = Math.max(0, angkaAman(document.getElementById('jual-harga-beli').value));
+  const hargaJual = Math.max(0, angkaAman(document.getElementById('jual-harga-jual').value));
+  const laba = hargaJual - hargaBeli;
 
-  if (!p || jumlah <= 0) {
-    document.getElementById('preview-jual-total').textContent = 'Rp0';
-    document.getElementById('preview-jual-hpp').textContent = 'Rp0';
-    document.getElementById('preview-jual-laba').textContent = 'Rp0';
-    return;
-  }
-
-  const subtotal = jumlah * angkaAman(p.hargaJual);
-  const totalPenjualan = subtotal - diskon;
-  const totalHpp = jumlah * angkaAman(p.hpp);
-  const labaKotor = totalPenjualan - totalHpp;
-
-  document.getElementById('preview-jual-total').textContent = formatRupiah(totalPenjualan);
-  document.getElementById('preview-jual-hpp').textContent = formatRupiah(totalHpp);
+  document.getElementById('preview-jual-beli').textContent = formatRupiah(hargaBeli);
+  document.getElementById('preview-jual-total').textContent = formatRupiah(hargaJual);
   const elLaba = document.getElementById('preview-jual-laba');
-  elLaba.textContent = formatRupiah(labaKotor);
-  elLaba.className = `dnc-live-item-nilai ${labaKotor < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}`;
+  elLaba.textContent = formatRupiah(laba);
+  elLaba.className = `dnc-live-item-nilai ${laba < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}`;
 }
 
 async function muatPenjualanM4(paksa = false) {
   await pastikanSemuaDataDimuat(paksa);
-  if (!document.getElementById('jual-tanggal').value) {
-    document.getElementById('jual-tanggal').value = tanggalHariIniIso();
-  }
-  isiDropdownProdukPenjualan();
+  perbaruiBadgeStatusDrive();
   perbaruiPratinjauPenjualan();
   renderPenjualanM4();
   sudahDimuat['DNC-M4'] = true;
@@ -1171,41 +1317,57 @@ async function muatPenjualanM4(paksa = false) {
 
 function renderPenjualanM4() {
   const kata = teks(document.getElementById('cari-m4').value).trim();
-  const metode = document.getElementById('filter-metode-m4').value;
   const mulai = document.getElementById('filter-mulai-m4').value;
   const akhir = document.getElementById('filter-akhir-m4').value;
 
   const hasil = stateMemori.penjualan.filter(x => {
-    if (metode && x.metodePembayaran !== metode) return false;
     if (!dalamRentangTanggal(x.tanggal, mulai, akhir)) return false;
     if (kata && !teks(x.nomorTransaksi).includes(kata) && !teks(x.namaProduk).includes(kata)) return false;
     return true;
-  }).sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')) || String(b.dibuat || '').localeCompare(String(a.dibuat || '')));
+  }).sort((a, b) => String(b.dibuat || '').localeCompare(String(a.dibuat || '')));
 
-  // DNC-F13: Ringkasan total omzet, HPP, dan laba kotor sesuai filter
-  const sumOmzet = hasil.reduce((s, x) => s + angkaAman(x.totalPenjualan), 0);
-  const sumHpp = hasil.reduce((s, x) => s + angkaAman(x.totalHpp), 0);
-  const sumLaba = hasil.reduce((s, x) => s + angkaAman(x.labaKotor), 0);
+  const sumOmzet = hasil.reduce((s, x) => s + ambilHargaJualItem(x), 0);
+  const sumBeli = hasil.reduce((s, x) => s + ambilHargaBeliItem(x), 0);
+  const sumLaba = sumOmzet - sumBeli;
 
   document.getElementById('sum-m4-omzet').textContent = formatRupiah(sumOmzet);
-  document.getElementById('sum-m4-hpp').textContent = formatRupiah(sumHpp);
+  document.getElementById('sum-m4-hpp').textContent = formatRupiah(sumBeli);
   const elSumLaba = document.getElementById('sum-m4-laba');
   elSumLaba.textContent = formatRupiah(sumLaba);
   elSumLaba.className = `dnc-kpi-nilai ${sumLaba < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}`;
 
   renderTabelDnc('tbody-m4', hasil, [
-    { label: 'No. Transaksi', render: x => `<strong>${esc(x.nomorTransaksi)}</strong>` },
+    { label: 'No. Transaksi', render: x => `<strong>${esc(x.nomorTransaksi || '-')}</strong>` },
     { label: 'Tanggal', render: x => formatTanggal(x.tanggal) },
-    { label: 'Produk', render: x => esc(x.namaProduk) },
-    { label: 'Qty', className: 'dnc-angka dnc-teks-kanan', render: x => esc(x.jumlah) },
-    { label: 'Diskon', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(x.diskon) },
-    { label: 'Total', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(x.totalPenjualan) },
+    { label: 'Nama Produk', render: x => esc(x.namaProduk) },
     {
-      label: 'Laba Kotor',
+      label: 'Harga Beli',
       className: 'dnc-angka dnc-teks-kanan',
-      render: x => `<span class="${angkaAman(x.labaKotor) < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}">${formatRupiah(x.labaKotor)}</span>`
+      render: x => {
+        const link = x.buktiBeliUrl
+          ? `<div><a class="dnc-link-bukti" href="${esc(x.buktiBeliUrl)}" target="_blank" rel="noopener noreferrer">Bukti TF Beli</a></div>`
+          : '';
+        return `<div>${formatRupiah(ambilHargaBeliItem(x))}</div>${link}`;
+      }
     },
-    { label: 'Metode', render: x => `<span class="dnc-badge dnc-badge-sukses">${esc(x.metodePembayaran)}</span>` },
+    {
+      label: 'Harga Jual',
+      className: 'dnc-angka dnc-teks-kanan',
+      render: x => {
+        const link = x.buktiJualUrl
+          ? `<div><a class="dnc-link-bukti" href="${esc(x.buktiJualUrl)}" target="_blank" rel="noopener noreferrer">Bukti TF Jual</a></div>`
+          : '';
+        return `<div>${formatRupiah(ambilHargaJualItem(x))}</div>${link}`;
+      }
+    },
+    {
+      label: 'Laba',
+      className: 'dnc-angka dnc-teks-kanan',
+      render: x => {
+        const laba = ambilHargaJualItem(x) - ambilHargaBeliItem(x);
+        return `<span class="${laba < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}">${formatRupiah(laba)}</span>`;
+      }
+    },
     {
       label: 'Aksi',
       className: 'dnc-sel-aksi dnc-teks-kanan',
@@ -1218,111 +1380,106 @@ function renderPenjualanM4() {
   ]);
 }
 
+function resetFormInputPenjualan() {
+  document.getElementById('form-penjualan-baru').reset();
+  resetDraftBukti('beli');
+  resetDraftBukti('jual');
+  perbaruiPratinjauPenjualan();
+}
+
 async function simpanPenjualanBaru(e) {
   e.preventDefault();
   const btn = document.getElementById('btn-simpan-penjualan');
-  const tanggal = document.getElementById('jual-tanggal').value;
-  const produkId = document.getElementById('jual-produk').value;
-  const jumlah = angkaAman(document.getElementById('jual-jumlah').value);
-  const diskon = angkaAman(document.getElementById('jual-diskon').value);
-  const metodePembayaran = document.getElementById('jual-metode').value;
-  const catatan = document.getElementById('jual-catatan').value.trim();
+  const namaProduk = document.getElementById('jual-nama-produk').value.trim();
+  const hargaBeli = angkaAman(document.getElementById('jual-harga-beli').value);
+  const hargaJual = angkaAman(document.getElementById('jual-harga-jual').value);
 
   await denganLoading(btn, 'Menyimpan...', async () => {
-    if (!tanggal || !produkId) throw new Error('Tanggal dan Produk wajib dipilih.');
-    const produk = stateMemori.produk.find(p => p.id === produkId && p.statusAktif);
-    if (!produk) throw new Error('Produk aktif tidak ditemukan.');
-    if (jumlah <= 0) throw new Error('Jumlah unit harus lebih dari 0.');
-    if (diskon < 0) throw new Error('Diskon tidak boleh bernilai negatif.');
+    if (!namaProduk) throw new Error('Nama Produk wajib diisi.');
+    if (hargaBeli < 0 || hargaJual < 0) throw new Error('Harga Beli dan Harga Jual tidak boleh bernilai negatif.');
+    if (hargaBeli === 0 && hargaJual === 0) throw new Error('Isi Harga Beli atau Harga Jual terlebih dahulu.');
 
-    const hargaJualSatuan = angkaAman(produk.hargaJual);
-    const hppSatuan = angkaAman(produk.hpp);
-    const subtotal = jumlah * hargaJualSatuan;
-    if (diskon > subtotal) throw new Error('Nominal diskon tidak boleh melebihi subtotal penjualan.');
-
-    const totalPenjualan = subtotal - diskon;
-    const totalHpp = jumlah * hppSatuan;
-    const labaKotor = totalPenjualan - totalHpp;
-
+    // Tanggal & Nomor Transaksi otomatis terdeteksi saat input selesai
+    const tanggal = tanggalHariIniIso();
     let nomorTransaksi = buatNomorTransaksi(tanggal);
     const duplikat = await dbCekUnik(COLLECTIONS.penjualan, 'nomorTransaksi', nomorTransaksi);
     if (duplikat) nomorTransaksi = `${nomorTransaksi}-${Date.now().toString().slice(-3)}`;
 
+    let buktiBeliUrl = '';
+    let buktiJualUrl = '';
+    const adaDraft = Boolean(stateMemori.draftBukti.beli || stateMemori.draftBukti.jual);
+    if (adaDraft && stateMemori.pengaturanDrive.aktif && stateMemori.pengaturanDrive.urlWebhookDrive) {
+      btn.textContent = 'Mengunggah ke Drive...';
+      try {
+        if (stateMemori.draftBukti.beli) {
+          buktiBeliUrl = await uploadBuktiKeDrive('beli', nomorTransaksi, namaProduk);
+        }
+        if (stateMemori.draftBukti.jual) {
+          buktiJualUrl = await uploadBuktiKeDrive('jual', nomorTransaksi, namaProduk);
+        }
+      } catch (errDrive) {
+        tampilkanToast(`Transaksi tetap disimpan, namun unggah Drive gagal: ${errDrive.message}`, 'warning');
+      }
+      btn.textContent = 'Menyimpan...';
+    } else if (adaDraft && !stateMemori.pengaturanDrive.aktif) {
+      tampilkanToast('Gambar bukti TF tidak diarsipkan karena Pengaturan Google Drive belum diaktifkan.', 'warning');
+    }
+
+    const labaKotor = hargaJual - hargaBeli;
     const payload = {
       nomorTransaksi,
       tanggal,
-      produkId: produk.id,
-      namaProduk: produk.namaProduk,
-      jumlah,
-      hppSatuan,
-      hargaJualSatuan,
-      diskon,
-      totalPenjualan,
-      totalHpp,
+      namaProduk,
+      hargaBeli,
+      hargaJual,
+      totalHpp: hargaBeli,
+      totalPenjualan: hargaJual,
       labaKotor,
-      metodePembayaran,
-      catatan
+      buktiBeliUrl,
+      buktiJualUrl
     };
 
     const baru = await dbCreate(COLLECTIONS.penjualan, payload);
     stateMemori.penjualan.unshift(baru);
-    document.getElementById('jual-jumlah').value = 1;
-    document.getElementById('jual-diskon').value = 0;
-    document.getElementById('jual-catatan').value = '';
-    perbaruiPratinjauPenjualan();
-    tandaiPerluMuatUlang(['DNC-M1', 'DNC-M5']);
+    resetFormInputPenjualan();
+    tandaiPerluMuatUlang(['DNC-M1']);
     renderPenjualanM4();
-    tampilkanToast(`Transaksi ${nomorTransaksi} berhasil disimpan.`);
+    tampilkanToast(`Penjualan ${nomorTransaksi} (${formatTanggal(tanggal)}) berhasil disimpan.`);
   });
 }
 
 function bukaFormUbahPenjualan(itemEdit) {
   bukaModalFormDnc({
-    judul: `Ubah Transaksi ${itemEdit.nomorTransaksi}`,
+    judul: `Ubah Penjualan ${itemEdit.nomorTransaksi || ''}`,
     fields: [
-      { name: 'tanggal', label: 'Tanggal', type: 'date', value: itemEdit.tanggal, required: true },
-      { name: 'jumlah', label: `Jumlah (${itemEdit.namaProduk})`, type: 'number', min: 1, step: 1, value: itemEdit.jumlah, required: true },
-      { name: 'diskon', label: 'Diskon (Rp)', type: 'number', min: 0, step: 100, value: itemEdit.diskon || 0 },
-      { name: 'metodePembayaran', label: 'Metode Pembayaran', type: 'select', options: ['Tunai', 'Transfer', 'QRIS'], value: itemEdit.metodePembayaran, required: true },
-      { name: 'catatan', label: 'Catatan (Opsional)', type: 'textarea', value: itemEdit.catatan || '' }
+      { name: 'namaProduk', label: 'Nama Produk', type: 'text', value: itemEdit.namaProduk || '', required: true },
+      { name: 'hargaBeli', label: 'Harga Beli Produk (Rp)', type: 'number', min: 0, step: 1, value: ambilHargaBeliItem(itemEdit), required: true },
+      { name: 'hargaJual', label: 'Harga Jual Produk (Rp)', type: 'number', min: 0, step: 1, value: ambilHargaJualItem(itemEdit), required: true }
     ],
     onSubmit: async data => {
-      if (!data.tanggal) {
-        tampilkanToast('Tanggal wajib diisi.', 'error');
+      if (!data.namaProduk) {
+        tampilkanToast('Nama Produk wajib diisi.', 'error');
         return false;
       }
-      if (data.jumlah <= 0) {
-        tampilkanToast('Jumlah unit harus lebih dari 0.', 'error');
+      if (data.hargaBeli < 0 || data.hargaJual < 0) {
+        tampilkanToast('Harga Beli dan Harga Jual tidak boleh negatif.', 'error');
         return false;
       }
-      if (data.diskon < 0) {
-        tampilkanToast('Diskon tidak boleh negatif.', 'error');
-        return false;
-      }
-      const subtotal = data.jumlah * angkaAman(itemEdit.hargaJualSatuan);
-      if (data.diskon > subtotal) {
-        tampilkanToast('Diskon tidak boleh melebihi subtotal penjualan.', 'error');
-        return false;
-      }
-      const totalPenjualan = subtotal - data.diskon;
-      const totalHpp = data.jumlah * angkaAman(itemEdit.hppSatuan);
-      const labaKotor = totalPenjualan - totalHpp;
+      const labaKotor = data.hargaJual - data.hargaBeli;
       const updatePayload = {
-        tanggal: data.tanggal,
-        jumlah: data.jumlah,
-        diskon: data.diskon,
-        totalPenjualan,
-        totalHpp,
-        labaKotor,
-        metodePembayaran: data.metodePembayaran,
-        catatan: data.catatan
+        namaProduk: data.namaProduk,
+        hargaBeli: data.hargaBeli,
+        hargaJual: data.hargaJual,
+        totalHpp: data.hargaBeli,
+        totalPenjualan: data.hargaJual,
+        labaKotor
       };
       await dbUpdate(COLLECTIONS.penjualan, itemEdit.id, updatePayload);
       const idx = stateMemori.penjualan.findIndex(x => x.id === itemEdit.id);
       if (idx !== -1) stateMemori.penjualan[idx] = { ...stateMemori.penjualan[idx], ...updatePayload };
-      tandaiPerluMuatUlang(['DNC-M1', 'DNC-M5']);
+      tandaiPerluMuatUlang(['DNC-M1']);
       renderPenjualanM4();
-      tampilkanToast('Transaksi penjualan diperbarui.');
+      tampilkanToast('Data penjualan diperbarui.');
       return true;
     }
   });
@@ -1331,159 +1488,15 @@ function bukaFormUbahPenjualan(itemEdit) {
 function hapusPenjualan(id) {
   const item = stateMemori.penjualan.find(x => x.id === id);
   if (!item) return;
-  bukaKonfirmasi(`Hapus transaksi ${item.nomorTransaksi} (${item.namaProduk})?`, async () => {
+  bukaKonfirmasi(`Hapus penjualan ${item.nomorTransaksi || ''} (${item.namaProduk})?`, async () => {
     await dbDelete(COLLECTIONS.penjualan, id);
     stateMemori.penjualan = stateMemori.penjualan.filter(x => x.id !== id);
-    tandaiPerluMuatUlang(['DNC-M1', 'DNC-M5']);
+    tandaiPerluMuatUlang(['DNC-M1']);
     renderPenjualanM4();
-    tampilkanToast('Transaksi penjualan dihapus.');
+    tampilkanToast('Data penjualan dihapus.');
   });
 }
 // ===== AKHIR BLOK: DNC_M4_PENJUALAN =====
-
-// ===== BLOK: DNC_M5_BEP_LAPORAN =====
-async function muatAnalisisBepM5(paksa = false) {
-  await pastikanSemuaDataDimuat(paksa);
-  isiDropdownSimulasiProduk();
-  renderAnalisisBepM5();
-  sudahDimuat['DNC-M5'] = true;
-}
-
-function isiDropdownSimulasiProduk() {
-  const sel = document.getElementById('sim-produk');
-  const terpilih = sel.value;
-  sel.innerHTML = `<option value="">-- Pilih Produk --</option>` + stateMemori.produk.map(p => {
-    const margin = angkaAman(p.hargaJual) - angkaAman(p.hpp);
-    return `<option value="${esc(p.id)}">${esc(p.namaProduk)} (Margin ${formatRupiah(margin)}/${esc(p.satuan)})</option>`;
-  }).join('');
-  if (stateMemori.produk.some(p => p.id === terpilih)) sel.value = terpilih;
-}
-
-function renderAnalisisBepM5() {
-  const mulai = document.getElementById('filter-mulai-m5').value;
-  const akhir = document.getElementById('filter-akhir-m5').value;
-  const r = hitungRingkasanFinansial(mulai, akhir);
-
-  stateMemori.ringkasanBepTerakhir = {
-    sisaModal: r.sisaModal,
-    biayaTetapPeriode: r.totalBiayaTetap
-  };
-
-  // DNC-F14: Panel Analisis BEP
-  const badge = document.getElementById('bep-status-badge');
-  badge.textContent = r.statusBep;
-  badge.className = `dnc-badge ${r.statusBep === 'Sudah BEP' ? 'dnc-badge-sukses' : 'dnc-badge-peringatan'}`;
-
-  document.getElementById('bep-persen-teks').textContent = formatPersen(r.progresBep);
-  document.getElementById('bep-progres-bar').style.width = `${Math.min(100, Math.max(0, r.progresBep))}%`;
-
-  const catatanEl = document.getElementById('bep-catatan-status');
-  if (r.totalModalInvestasi <= 0) {
-    catatanEl.textContent = 'Belum ada catatan Modal Awal atau Tambahan Modal untuk menghitung progres balik modal.';
-  } else if (r.statusBep === 'Sudah BEP') {
-    catatanEl.textContent = 'Laba bersih kumulatif telah menutup 100% modal investasi yang ditanamkan.';
-  } else {
-    catatanEl.textContent = `Dibutuhkan tambahan laba bersih ${formatRupiah(r.sisaModal)} lagi untuk mencapai titik balik modal.`;
-  }
-
-  document.getElementById('bep-total-modal').textContent = formatRupiah(r.totalModalInvestasi);
-  document.getElementById('bep-laba-kumulatif').textContent = formatRupiah(r.labaBersihKumulatif);
-  document.getElementById('bep-sisa-modal').textContent = formatRupiah(r.sisaModal);
-  document.getElementById('bep-estimasi-waktu').textContent = r.estimasiBulanTeks;
-  document.getElementById('bep-operasional-rupiah').textContent = r.bepOperasionalRupiah !== null
-    ? formatRupiah(r.bepOperasionalRupiah)
-    : 'Belum dapat dihitung';
-  document.getElementById('bep-rasio-margin').textContent = r.totalPenjualan > 0
-    ? formatPersen(r.rasioMarginKontribusi * 100)
-    : '0,0%';
-
-  // DNC-F16: Rekapitulasi Laporan Laba Rugi
-  const labelPeriode = (!mulai && !akhir)
-    ? 'Periode: Semua Data'
-    : `Periode: ${mulai ? formatTanggal(mulai) : 'Awal'} s.d. ${akhir ? formatTanggal(akhir) : 'Sekarang'}`;
-  document.getElementById('laporan-periode-label').textContent = labelPeriode;
-  document.getElementById('lap-omzet').textContent = formatRupiah(r.totalPenjualan);
-  document.getElementById('lap-hpp').textContent = formatRupiah(r.totalHpp);
-  document.getElementById('lap-laba-kotor').textContent = formatRupiah(r.labaKotor);
-  document.getElementById('lap-biaya-tetap').textContent = formatRupiah(r.totalBiayaTetap);
-  document.getElementById('lap-biaya-variabel').textContent = formatRupiah(r.totalBiayaVariabel);
-
-  const elLapBersih = document.getElementById('lap-laba-bersih');
-  elLapBersih.textContent = formatRupiah(r.labaBersih);
-  elLapBersih.className = `dnc-angka ${r.labaBersih < 0 ? 'dnc-teks-bahaya' : 'dnc-teks-sukses'}`;
-}
-
-function jalankanSimulasiBepProduk(e) {
-  e.preventDefault();
-  const produkId = document.getElementById('sim-produk').value;
-  const targetBiaya = angkaAman(document.getElementById('sim-target-biaya').value);
-
-  const produk = stateMemori.produk.find(p => p.id === produkId);
-  if (!produk) {
-    tampilkanToast('Pilih produk terlebih dahulu.', 'error');
-    return;
-  }
-  if (targetBiaya <= 0) {
-    tampilkanToast('Target biaya harus lebih dari 0.', 'error');
-    return;
-  }
-
-  const marginUnit = angkaAman(produk.hargaJual) - angkaAman(produk.hpp);
-  if (marginUnit <= 0) {
-    document.getElementById('sim-hasil-unit').textContent = 'Tidak valid';
-    document.getElementById('sim-hasil-omzet').textContent = '-';
-    document.getElementById('sim-hasil-ket').textContent =
-      `Produk "${produk.namaProduk}" memiliki margin kontribusi ${formatRupiah(marginUnit)}. Naikkan harga jual atau turunkan HPP agar dapat mencapai BEP.`;
-    return;
-  }
-
-  const targetUnit = Math.ceil(targetBiaya / marginUnit);
-  const targetOmzet = targetUnit * angkaAman(produk.hargaJual);
-  document.getElementById('sim-hasil-unit').textContent = `${targetUnit.toLocaleString('id-ID')} ${produk.satuan}`;
-  document.getElementById('sim-hasil-omzet').textContent = formatRupiah(targetOmzet);
-  document.getElementById('sim-hasil-ket').textContent =
-    `Dengan margin ${formatRupiah(marginUnit)} per ${produk.satuan}, dibutuhkan penjualan minimal ${targetUnit.toLocaleString('id-ID')} ${produk.satuan} untuk menutup target ${formatRupiah(targetBiaya)}.`;
-}
-
-function eksporLaporanCsv() {
-  const mulai = document.getElementById('filter-mulai-m5').value;
-  const akhir = document.getElementById('filter-akhir-m5').value;
-  const r = hitungRingkasanFinansial(mulai, akhir);
-
-  const baris = [
-    ['Komponen Laporan Laba Rugi & BEP', 'Nilai (Rp / Keterangan)'],
-    ['Periode Mulai', mulai || 'Semua'],
-    ['Periode Akhir', akhir || 'Semua'],
-    ['Total Penjualan (Omzet)', r.totalPenjualan],
-    ['Total HPP', r.totalHpp],
-    ['Laba Kotor', r.labaKotor],
-    ['Total Biaya Tetap', r.totalBiayaTetap],
-    ['Total Biaya Variabel Operasional', r.totalBiayaVariabel],
-    ['Laba Bersih Periode', r.labaBersih],
-    ['Total Modal Investasi', r.totalModalInvestasi],
-    ['Laba Bersih Kumulatif', r.labaBersihKumulatif],
-    ['Status BEP Modal', r.statusBep],
-    ['Progres BEP (%)', r.progresBep.toFixed(1)],
-    ['Sisa Modal Belum Kembali', r.sisaModal],
-    ['BEP Operasional (Rupiah)', r.bepOperasionalRupiah !== null ? Math.round(r.bepOperasionalRupiah) : 'Belum dapat dihitung']
-  ];
-
-  const csv = '\uFEFF' + baris.map(row =>
-    row.map(sel => `"${String(sel).replace(/"/g, '""')}"`).join(',')
-  ).join('\n');
-
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `laporan-laba-rugi-bep-${tanggalHariIniIso()}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-  tampilkanToast('File CSV laporan berhasil diunduh.');
-}
-// ===== AKHIR BLOK: DNC_M5_BEP_LAPORAN =====
 
 // ===== BLOK: DNC_BOOT =====
 async function pindahMenu(kodeMenu, paksa = false) {
@@ -1499,9 +1512,7 @@ async function pindahMenu(kodeMenu, paksa = false) {
   try {
     if (kodeMenu === 'DNC-M1') await muatDashboardM1(paksa || !sudahDimuat['DNC-M1']);
     else if (kodeMenu === 'DNC-M2') await muatModalBiayaM2(paksa || !sudahDimuat['DNC-M2']);
-    else if (kodeMenu === 'DNC-M3') await muatProdukM3(paksa || !sudahDimuat['DNC-M3']);
     else if (kodeMenu === 'DNC-M4') await muatPenjualanM4(paksa || !sudahDimuat['DNC-M4']);
-    else if (kodeMenu === 'DNC-M5') await muatAnalisisBepM5(paksa || !sudahDimuat['DNC-M5']);
   } catch (e) {
     tampilkanToast(e.message || 'Gagal memuat data menu.', 'error');
   }
@@ -1576,47 +1587,39 @@ function ikatEventAplikasi() {
     }
   });
 
-  // DNC-M3
-  document.getElementById('btn-refresh-m3').addEventListener('click', e =>
-    denganLoading(e.currentTarget, 'Memuat...', () => muatProdukM3(true))
-  );
-  document.getElementById('btn-tambah-m3').addEventListener('click', () => bukaFormProduk());
-  document.getElementById('cari-m3').addEventListener('input', buatDebounce(renderProdukM3, 250));
-  document.getElementById('filter-status-m3').addEventListener('change', renderProdukM3);
-  document.getElementById('tbody-m3').addEventListener('click', e => {
-    const btn = e.target.closest('button[data-aksi]');
-    if (!btn) return;
-    const id = btn.dataset.id;
-    if (btn.dataset.aksi === 'ubah-m3') {
-      const item = stateMemori.produk.find(x => x.id === id);
-      if (item) bukaFormProduk(item);
-    } else if (btn.dataset.aksi === 'hapus-m3') {
-      hapusProduk(id);
-    }
+  // DNC-M4: Input Penjualan & Pengaturan Google Drive
+  document.getElementById('btn-pengaturan-drive').addEventListener('click', async () => {
+    await muatPengaturanDrive(false).catch(() => {});
+    bukaModalPengaturanDrive();
   });
-
-  // DNC-M4
   document.getElementById('btn-refresh-m4').addEventListener('click', e =>
     denganLoading(e.currentTarget, 'Memuat...', () => muatPenjualanM4(true))
   );
   document.getElementById('form-penjualan-baru').addEventListener('submit', simpanPenjualanBaru);
-  document.getElementById('jual-produk').addEventListener('change', perbaruiPratinjauPenjualan);
-  document.getElementById('jual-jumlah').addEventListener('input', perbaruiPratinjauPenjualan);
-  document.getElementById('jual-diskon').addEventListener('input', perbaruiPratinjauPenjualan);
-  document.getElementById('btn-reset-form-jual').addEventListener('click', () => {
-    document.getElementById('form-penjualan-baru').reset();
-    document.getElementById('jual-tanggal').value = tanggalHariIniIso();
-    document.getElementById('jual-jumlah').value = 1;
-    document.getElementById('jual-diskon').value = 0;
-    perbaruiPratinjauPenjualan();
+  document.getElementById('jual-harga-beli').addEventListener('input', perbaruiPratinjauPenjualan);
+  document.getElementById('jual-harga-jual').addEventListener('input', perbaruiPratinjauPenjualan);
+  document.getElementById('jual-bukti-beli').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (file) tanganiUploadBuktiTf('beli', file);
   });
+  document.getElementById('jual-bukti-jual').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (file) tanganiUploadBuktiTf('jual', file);
+  });
+  document.getElementById('preview-bukti-beli').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-hapus-draft]');
+    if (btn) resetDraftBukti(btn.dataset.hapusDraft);
+  });
+  document.getElementById('preview-bukti-jual').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-hapus-draft]');
+    if (btn) resetDraftBukti(btn.dataset.hapusDraft);
+  });
+  document.getElementById('btn-reset-form-jual').addEventListener('click', resetFormInputPenjualan);
   document.getElementById('cari-m4').addEventListener('input', buatDebounce(renderPenjualanM4, 250));
-  document.getElementById('filter-metode-m4').addEventListener('change', renderPenjualanM4);
   document.getElementById('filter-mulai-m4').addEventListener('change', renderPenjualanM4);
   document.getElementById('filter-akhir-m4').addEventListener('change', renderPenjualanM4);
   document.getElementById('btn-reset-m4').addEventListener('click', () => {
     document.getElementById('cari-m4').value = '';
-    document.getElementById('filter-metode-m4').value = '';
     document.getElementById('filter-mulai-m4').value = '';
     document.getElementById('filter-akhir-m4').value = '';
     renderPenjualanM4();
@@ -1632,23 +1635,6 @@ function ikatEventAplikasi() {
       hapusPenjualan(id);
     }
   });
-
-  // DNC-M5
-  document.getElementById('btn-terapkan-m5').addEventListener('click', renderAnalisisBepM5);
-  document.getElementById('btn-semua-m5').addEventListener('click', () => {
-    document.getElementById('filter-mulai-m5').value = '';
-    document.getElementById('filter-akhir-m5').value = '';
-    renderAnalisisBepM5();
-  });
-  document.getElementById('form-simulasi-bep').addEventListener('submit', jalankanSimulasiBepProduk);
-  document.getElementById('btn-isi-sisa-modal').addEventListener('click', () => {
-    document.getElementById('sim-target-biaya').value = Math.round(stateMemori.ringkasanBepTerakhir.sisaModal || 0);
-  });
-  document.getElementById('btn-isi-biaya-tetap').addEventListener('click', () => {
-    document.getElementById('sim-target-biaya').value = Math.round(stateMemori.ringkasanBepTerakhir.biayaTetapPeriode || 0);
-  });
-  document.getElementById('btn-ekspor-csv').addEventListener('click', eksporLaporanCsv);
-  document.getElementById('btn-cetak-laporan').addEventListener('click', () => window.print());
 }
 
 async function bootAplikasi() {
