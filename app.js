@@ -5,12 +5,12 @@ const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY PRODUKSI agar terhub
 
 // PASTE FIREBASE CONFIG ANDA DI SINI
 const firebaseConfig = {
-  apiKey: "API_KEY_ANDA",
-  authDomain: "PROJECT_ID.firebaseapp.com",
-  projectId: "PROJECT_ID",
-  storageBucket: "PROJECT_ID.appspot.com",
-  messagingSenderId: "SENDER_ID",
-  appId: "APP_ID"
+  apiKey: "AIzaSyAR01D2pIBTNj6p7w1sDHrsJfnIuvV8XUo",
+  authDomain: "dashboard-keuangan-appspremium.firebaseapp.com",
+  projectId: "dashboard-keuangan-appspremium",
+  storageBucket: "dashboard-keuangan-appspremium.firebasestorage.app",
+  messagingSenderId: "486971551278",
+  appId: "1:486971551278:web:bda71c67972c6d517c39bf"
 };
 
 const COLLECTIONS = {
