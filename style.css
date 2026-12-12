@@ -562,6 +562,14 @@ textarea {
   box-shadow: var(--shadow-sm);
 }
 
+.dnc-panel-grafik-penuh {
+  margin-bottom: 16px;
+}
+
+.dnc-panel-grafik-penuh .dnc-wadah-grafik {
+  height: 230px;
+}
+
 .dnc-kartu-data {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1355,17 +1363,6 @@ textarea {
   background: #BAE6FD;
 }
 
-/* Dropdown Skala Ringkas pada Header Panel Grafik */
-.dnc-select-kompak {
-  width: auto;
-  min-width: 148px;
-  min-height: 36px;
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 700;
-  border-radius: 9px;
-}
-
 /* Mode Cetak */
 
 @media print {
@@ -1624,12 +1621,6 @@ textarea {
 
   .dnc-link-telegram {
     min-height: 38px;
-  }
-
-  .dnc-select-kompak {
-    width: 100%;
-    min-height: 44px;
-    font-size: 16px;
   }
 
   /* Tabel Menjadi Kartu Bertumpuk per Baris */

@@ -261,11 +261,9 @@ const stateMemori = {
     tanggalMulai: '',
     targetDurasiBulan: 0
   },
-  skalaKurvaBep: 'auto',
   draftBukti: { beli: null, jual: null },
   menuAktif: 'DNC-M1',
-  grafikBulanan: null,
-  grafikBep: null
+  grafikBulanan: null
 };
 
 const sudahDimuat = {
@@ -293,18 +291,6 @@ function namaBulanSingkat(ym) {
   const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const idx = Number(m) - 1;
   return idx >= 0 && idx < 12 ? `${bulan[idx]} ${y}` : ym;
-}
-
-function formatTanggalSingkat(tglIso) {
-  const s = String(tglIso || '').slice(0, 10);
-  const p = s.split('-');
-  return p.length === 3 ? `${p[2]}/${p[1]}` : s || '-';
-}
-
-function tambahBulanYm(ym, offsetBulan) {
-  const [yStr, mStr] = String(ym || tanggalHariIniIso().slice(0, 7)).split('-');
-  const d = new Date(Number(yStr) || 2026, (Number(mStr) || 1) - 1 + Number(offsetBulan || 0), 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function tambahBulanIso(tglIso, jumlahBulan) {
@@ -768,7 +754,6 @@ async function keluarAplikasi() {
   stateMemori.draftBukti = { beli: null, jual: null };
   stateMemori.pengaturanDrive = { aktif: false, urlWebhookDrive: '', folderIdBeli: '', folderIdJual: '' };
   stateMemori.targetBep = { targetModalBep: 0, tanggalMulai: '', targetDurasiBulan: 0 };
-  stateMemori.skalaKurvaBep = 'auto';
   tandaiPerluMuatUlang(['DNC-M1', 'DNC-M2', 'DNC-M4', 'PENGATURAN', 'TARGET_BEP']);
   document.getElementById('form-login').reset();
   tampilkanLayarLogin();
@@ -1019,7 +1004,7 @@ async function muatDashboardM1(paksa = false) {
     }).join('');
   }
 
-  // Render 2 Grafik Analitik via Chart.js Lazy-Load
+  // Render Grafik Tren Bulanan via Chart.js Lazy-Load
   try {
     const Chart = await muatChartJs();
     const labelBulan = r.seriBulanan.length ? r.seriBulanan.map(s => s.label) : ['Belum Ada Data'];
@@ -1056,8 +1041,6 @@ async function muatDashboardM1(paksa = false) {
         }
       }
     });
-
-    await renderGrafikBepM1(r);
   } catch (err) {
     tampilkanToast(err.message || 'Gagal menampilkan grafik.', 'warning');
   }
@@ -1065,230 +1048,6 @@ async function muatDashboardM1(paksa = false) {
   sudahDimuat['DNC-M1'] = true;
 }
 
-function bangunSeriKurvaBep(modeSkala, r) {
-  const cfg = stateMemori.targetBep || {};
-  const durasiCfg = Math.max(0, Math.round(angkaAman(cfg.targetDurasiBulan)));
-  const targetGaris = r.basisTargetBep;
-
-  // Kumpulkan seluruh kejadian yang mengubah laba bersih secara kronologis
-  const kejadian = [];
-  stateMemori.penjualan.forEach(x => {
-    const tgl = String(x.tanggal || '').slice(0, 10);
-    if (!tgl) return;
-    kejadian.push({
-      tanggal: tgl,
-      urut: `${tgl}T${String(x.dibuat || '').slice(11) || '00:00:00'}`,
-      laba: ambilHargaJualItem(x) - ambilHargaBeliItem(x),
-      label: x.namaProduk || 'Penjualan'
-    });
-  });
-  stateMemori.modalBiaya.forEach(x => {
-    if (x.kategori !== 'Biaya Tetap' && x.kategori !== 'Biaya Variabel Operasional') return;
-    const tgl = String(x.tanggal || '').slice(0, 10);
-    if (!tgl) return;
-    kejadian.push({
-      tanggal: tgl,
-      urut: `${tgl}T${String(x.dibuat || '').slice(11) || '00:00:00'}`,
-      laba: -angkaAman(x.nominal),
-      label: x.namaPos || x.kategori
-    });
-  });
-  kejadian.sort((a, b) => a.urut.localeCompare(b.urut));
-
-  const bulanUnik = [...new Set(kejadian.map(k => k.tanggal.slice(0, 7)))].sort();
-  const hariUnik = [...new Set(kejadian.map(k => k.tanggal))].sort();
-
-  let modeAktif = modeSkala || 'auto';
-  if (modeAktif === 'auto') {
-    if (durasiCfg > 0) modeAktif = 'target';
-    else if (bulanUnik.length >= 2) modeAktif = 'bulanan';
-    else if (hariUnik.length >= 2) modeAktif = 'harian';
-    else modeAktif = 'transaksi';
-  }
-
-  let labels = [];
-  let dataAkumulasi = [];
-  let dataLintasanTarget = null;
-  let keterangan = '';
-
-  if (modeAktif === 'target') {
-    const durasi = durasiCfg > 0 ? durasiCfg : 6;
-    const tglMulai = cfg.tanggalMulai || cariTanggalMulaiOtomatis();
-    const ymMulai = tglMulai.slice(0, 7);
-    const tglAkhir = tambahBulanIso(tglMulai, durasi);
-    const ymSekarang = tanggalHariIniIso().slice(0, 7);
-    const ymTerakhirEvent = bulanUnik.length ? bulanUnik[bulanUnik.length - 1] : ymMulai;
-    const ymBatasAktual = ymTerakhirEvent > ymSekarang ? ymTerakhirEvent : ymSekarang;
-
-    const labaPerYm = {};
-    let akumulasiSebelum = 0;
-    kejadian.forEach(k => {
-      const ym = k.tanggal.slice(0, 7);
-      if (ym < ymMulai) {
-        akumulasiSebelum += k.laba;
-      } else {
-        labaPerYm[ym] = (labaPerYm[ym] || 0) + k.laba;
-      }
-    });
-
-    labels = ['Mulai'];
-    dataAkumulasi = [akumulasiSebelum];
-    dataLintasanTarget = [0];
-    let jalan = akumulasiSebelum;
-
-    for (let i = 1; i <= durasi; i++) {
-      const ym = tambahBulanYm(ymMulai, i - 1);
-      labels.push(namaBulanSingkat(ym));
-      dataLintasanTarget.push(Math.round((targetGaris / durasi) * i));
-      if (ym <= ymBatasAktual) {
-        jalan += (labaPerYm[ym] || 0);
-        dataAkumulasi.push(jalan);
-      } else {
-        dataAkumulasi.push(null);
-      }
-    }
-
-    const butuhPerBulan = targetGaris > 0 ? Math.ceil(targetGaris / durasi) : 0;
-    keterangan = durasiCfg > 0
-      ? `Target waktu ${durasi} bulan (${formatTanggal(tglMulai)} s.d. ${formatTanggal(tglAkhir)}) • Perlu ${formatRupiah(butuhPerBulan)}/bulan`
-      : `Simulasi 6 bulan otomatis — atur target waktu persis di menu Pencatatan Modal & Biaya > Atur Target BEP.`;
-  } else if (modeAktif === 'transaksi') {
-    labels = ['Mulai'];
-    dataAkumulasi = [0];
-    let jalan = 0;
-    kejadian.forEach((k, idx) => {
-      jalan += k.laba;
-      labels.push(`#${idx + 1} (${formatTanggalSingkat(k.tanggal)})`);
-      dataAkumulasi.push(jalan);
-    });
-    if (labels.length === 1) {
-      labels.push('Hari Ini');
-      dataAkumulasi.push(0);
-    }
-    keterangan = `Skala per transaksi (${kejadian.length} catatan laba/biaya) terhadap garis target ${formatRupiah(targetGaris)}.`;
-  } else if (modeAktif === 'harian') {
-    labels = ['Mulai'];
-    dataAkumulasi = [0];
-    const perHari = {};
-    kejadian.forEach(k => {
-      perHari[k.tanggal] = (perHari[k.tanggal] || 0) + k.laba;
-    });
-    let jalan = 0;
-    Object.keys(perHari).sort().forEach(tgl => {
-      jalan += perHari[tgl];
-      labels.push(formatTanggalSingkat(tgl));
-      dataAkumulasi.push(jalan);
-    });
-    if (labels.length === 1) {
-      labels.push(formatTanggalSingkat(tanggalHariIniIso()));
-      dataAkumulasi.push(0);
-    }
-    keterangan = `Skala harian terhadap garis target ${formatRupiah(targetGaris)}.`;
-  } else {
-    labels = ['Mulai'];
-    dataAkumulasi = [0];
-    r.seriBulanan.forEach(s => {
-      labels.push(s.label);
-      dataAkumulasi.push(s.akumulasiLaba);
-    });
-    if (labels.length === 1) {
-      labels.push(namaBulanSingkat(tanggalHariIniIso().slice(0, 7)));
-      dataAkumulasi.push(0);
-    }
-    keterangan = `Skala bulanan terhadap garis target ${formatRupiah(targetGaris)}.`;
-  }
-
-  const dataTargetModal = labels.map(() => targetGaris);
-  return {
-    labels,
-    dataAkumulasi,
-    dataLintasanTarget,
-    dataTargetModal,
-    targetGaris,
-    keterangan
-  };
-}
-
-async function renderGrafikBepM1(r) {
-  const Chart = await muatChartJs();
-  const selSkala = document.getElementById('filter-skala-bep');
-  const modeSkala = selSkala ? selSkala.value : stateMemori.skalaKurvaBep;
-  const kurva = bangunSeriKurvaBep(modeSkala, r);
-
-  const subEl = document.getElementById('bep-kurva-sub');
-  if (subEl) subEl.textContent = kurva.keterangan;
-
-  const datasets = [
-    {
-      label: 'Akumulasi Laba Bersih',
-      data: kurva.dataAkumulasi,
-      borderColor: '#16A34A',
-      backgroundColor: 'rgba(22, 163, 74, 0.12)',
-      fill: true,
-      tension: 0.25,
-      borderWidth: 2.5,
-      pointRadius: 3.5,
-      pointHoverRadius: 5.5,
-      pointBackgroundColor: '#16A34A'
-    }
-  ];
-
-  if (kurva.dataLintasanTarget) {
-    datasets.push({
-      label: 'Lintasan Target Waktu',
-      data: kurva.dataLintasanTarget,
-      borderColor: '#0284C7',
-      borderDash: [4, 4],
-      borderWidth: 2,
-      pointRadius: 2,
-      pointHoverRadius: 4,
-      fill: false
-    });
-  }
-
-  datasets.push({
-    label: 'Target Modal BEP',
-    data: kurva.dataTargetModal,
-    borderColor: '#EAB308',
-    borderDash: [6, 5],
-    pointRadius: 0,
-    pointHitRadius: 8,
-    borderWidth: 2.2,
-    fill: false
-  });
-
-  if (stateMemori.grafikBep) stateMemori.grafikBep.destroy();
-  const ctx2 = document.getElementById('chart-bep').getContext('2d');
-  stateMemori.grafikBep = new Chart(ctx2, {
-    type: 'line',
-    data: {
-      labels: kurva.labels,
-      datasets
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { position: 'bottom', labels: { boxWidth: 10, font: { family: 'Manrope', size: 11 } } },
-        tooltip: {
-          callbacks: {
-            label: ctx => ctx.parsed.y === null
-              ? `${ctx.dataset.label}: Belum berjalan`
-              : `${ctx.dataset.label}: ${formatRupiah(ctx.parsed.y)}`
-          }
-        }
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { font: { family: 'Manrope', size: 11 }, callback: v => formatSumbuRupiah(v) }
-        },
-        x: { ticks: { font: { family: 'Manrope', size: 11 } } }
-      }
-    }
-  });
-}
 // ===== AKHIR BLOK: DNC_M1_DASHBOARD =====
 
 // ===== BLOK: DNC_M2_MODAL_BIAYA =====
@@ -1349,7 +1108,7 @@ function renderRingkasanTargetBepM2() {
     elRingkas.textContent = `Target Modal BEP Manual: ${formatRupiah(targetManual)}`;
     elBadge.textContent = 'Target Nominal Aktif';
     elBadge.className = 'dnc-badge dnc-badge-sukses';
-    elPeriode.textContent = 'Isi Target Waktu (Bulan) jika ingin menampilkan garis lintasan target waktu pada Kurva BEP Dashboard.';
+    elPeriode.textContent = 'Isi Target Waktu (Bulan) jika ingin menghitung estimasi target laba per bulan secara otomatis.';
     elKebutuhan.textContent = 'Target Laba/Bulan: -';
   } else {
     elRingkas.textContent = totalModalAsli > 0
@@ -1357,7 +1116,7 @@ function renderRingkasanTargetBepM2() {
       : 'Belum diatur — klik Atur Target BEP';
     elBadge.textContent = 'Otomatis dari Modal';
     elBadge.className = 'dnc-badge dnc-badge-netral';
-    elPeriode.textContent = 'Tentukan target jangka waktu balik modal (bulan) untuk menampilkan garis lintasan target BEP di Dashboard.';
+    elPeriode.textContent = 'Tentukan target modal dan jangka waktu balik modal (bulan) sebagai acuan progres BEP di Dashboard.';
     elKebutuhan.textContent = 'Target Laba/Bulan: -';
   }
 }
@@ -2068,10 +1827,6 @@ function ikatEventAplikasi() {
   document.getElementById('btn-refresh-m1').addEventListener('click', e =>
     denganLoading(e.currentTarget, 'Memuat...', () => muatDashboardM1(true))
   );
-  document.getElementById('filter-skala-bep').addEventListener('change', e => {
-    stateMemori.skalaKurvaBep = e.target.value;
-    renderGrafikBepM1(hitungRingkasanFinansial()).catch(() => {});
-  });
 
   // DNC-M2
   document.getElementById('btn-target-bep-m2').addEventListener('click', async () => {
