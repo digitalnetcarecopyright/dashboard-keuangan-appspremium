@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316A34A'/%3E%3Cpath d='M18 42l10-12 9 7 11-15' fill='none' stroke='%23FFFFFF' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='4' fill='%23EAB308'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
 </head>
 <body>
 
@@ -317,8 +317,15 @@
               <div class="dnc-panel-header">
                 <div>
                   <h2 class="dnc-judul-bagian">Kurva Akumulasi Laba vs Target BEP</h2>
-                  <p class="dnc-sub-bagian">Perbandingan akumulasi laba bersih terhadap garis target modal investasi.</p>
+                  <p id="bep-kurva-sub" class="dnc-sub-bagian">Perbandingan akumulasi laba bersih terhadap garis target modal &amp; waktu BEP.</p>
                 </div>
+                <select id="filter-skala-bep" class="dnc-select dnc-select-kompak" aria-label="Skala waktu kurva BEP">
+                  <option value="auto">Skala: Otomatis</option>
+                  <option value="target">Target Waktu BEP</option>
+                  <option value="transaksi">Per Transaksi</option>
+                  <option value="harian">Harian</option>
+                  <option value="bulanan">Bulanan</option>
+                </select>
               </div>
               <div class="dnc-wadah-grafik">
                 <canvas id="chart-bep"></canvas>
@@ -371,6 +378,10 @@
               <p class="dnc-subjudul-halaman">Kelola modal awal, tambahan modal, biaya tetap, dan biaya variabel operasional.</p>
             </div>
             <div class="dnc-grup-aksi-header">
+              <button type="button" id="btn-target-bep-m2" class="dnc-tombol dnc-tombol-sekunder">
+                <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-target"></use></svg>
+                <span>Atur Target BEP</span>
+              </button>
               <button type="button" id="btn-refresh-m2" class="dnc-tombol dnc-tombol-sekunder">
                 <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-refresh"></use></svg>
                 <span>Muat Ulang</span>
@@ -396,6 +407,23 @@
               <div id="sum-m2-variabel" class="dnc-kpi-nilai">Rp0</div>
             </article>
           </div>
+
+          <section class="dnc-kartu-bep-banner">
+            <div class="dnc-bep-banner-atas">
+              <div class="dnc-bep-banner-angka">
+                <span class="dnc-kpi-ikon"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-target"></use></svg></span>
+                <div>
+                  <div class="dnc-kpi-label">Target Modal &amp; Waktu BEP (Penggerak Kurva Dashboard)</div>
+                  <div id="m2-target-bep-ringkasan" class="dnc-judul-bagian dnc-angka">Belum diatur — klik Atur Target BEP</div>
+                </div>
+              </div>
+              <span id="m2-target-bep-badge" class="dnc-badge dnc-badge-netral">Otomatis dari Modal</span>
+            </div>
+            <div class="dnc-bep-banner-atas">
+              <div id="m2-target-bep-periode" class="dnc-kpi-catatan">Tentukan target jangka waktu balik modal (bulan) untuk menampilkan garis lintasan target BEP di Dashboard.</div>
+              <div id="m2-target-bep-kebutuhan" class="dnc-bep-rumus-chip dnc-angka">Target Laba/Bulan: -</div>
+            </div>
+          </section>
 
           <div class="dnc-kartu-data">
             <div class="dnc-toolbar">
@@ -667,6 +695,6 @@
   <div id="dnc-toast-container" class="dnc-toast-container" aria-live="polite"></div>
   <!-- ===== AKHIR BLOK: DNC_MODAL_DAN_TOAST ===== -->
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
