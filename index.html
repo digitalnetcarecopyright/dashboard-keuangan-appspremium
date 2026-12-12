@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316A34A'/%3E%3Cpath d='M18 42l10-12 9 7 11-15' fill='none' stroke='%23FFFFFF' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='22' r='4' fill='%23EAB308'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
 
@@ -105,6 +105,11 @@
     <symbol id="icon-settings" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="3"></circle>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path>
+    </symbol>
+    <symbol id="icon-telegram" viewBox="0 0 24 24">
+      <path d="M21 5L2 12.5l7 2.5"></path>
+      <path d="M21 5l-3.5 15-6.5-5"></path>
+      <path d="M21 5l-12 10v5l3.2-3.2"></path>
     </symbol>
   </svg>
   <!-- ===== AKHIR BLOK: DNC_SVG_SPRITE ===== -->
@@ -470,9 +475,23 @@
             </div>
 
             <form id="form-penjualan-baru" novalidate>
-              <div class="dnc-form-grup">
-                <label class="dnc-label" for="jual-nama-produk">Nama Produk</label>
-                <input id="jual-nama-produk" class="dnc-input" type="text" placeholder="Ketik nama produk secara manual..." required>
+              <div class="dnc-form-grid-2">
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-nama-produk">Nama Produk</label>
+                  <input id="jual-nama-produk" class="dnc-input" type="text" placeholder="Ketik nama produk secara manual..." required>
+                </div>
+                <div class="dnc-form-grup">
+                  <label class="dnc-label" for="jual-distributor">Nama Distributor (Bot Telegram)</label>
+                  <div class="dnc-input-grup-aksi">
+                    <input id="jual-distributor" class="dnc-input" type="text" list="daftar-distributor-bot" placeholder="Contoh: @namabot_distributor atau t.me/namabot">
+                    <a id="btn-buka-bot-preview" class="dnc-tombol dnc-tombol-telegram dnc-disembunyikan" href="#" target="_blank" rel="noopener noreferrer">
+                      <svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-telegram"></use></svg>
+                      <span>Buka Bot</span>
+                    </a>
+                  </div>
+                  <datalist id="daftar-distributor-bot"></datalist>
+                  <div class="dnc-teks-bantu">Opsional: ketik @username_bot atau tautan t.me/... agar bisa diklik langsung saat ingin beli lagi.</div>
+                </div>
               </div>
 
               <div class="dnc-form-grid-2">
@@ -554,7 +573,7 @@
             <div class="dnc-toolbar">
               <div class="dnc-cari-grup">
                 <svg class="dnc-ikon dnc-ikon-kecil dnc-cari-ikon"><use href="#icon-search"></use></svg>
-                <input id="cari-m4" class="dnc-input dnc-cari-input" type="search" placeholder="Cari nomor transaksi atau nama produk...">
+                <input id="cari-m4" class="dnc-input dnc-cari-input" type="search" placeholder="Cari nomor transaksi, nama produk, atau distributor...">
               </div>
               <div class="dnc-filter-item">
                 <input id="filter-mulai-m4" class="dnc-input" type="date" aria-label="Tanggal mulai penjualan">
@@ -572,6 +591,7 @@
                     <th>No. Transaksi</th>
                     <th>Tanggal</th>
                     <th>Nama Produk</th>
+                    <th>Distributor</th>
                     <th class="dnc-teks-kanan">Harga Beli</th>
                     <th class="dnc-teks-kanan">Harga Jual</th>
                     <th class="dnc-teks-kanan">Laba</th>
@@ -579,7 +599,7 @@
                   </tr>
                 </thead>
                 <tbody id="tbody-m4">
-                  <tr><td colspan="7" class="dnc-tabel-kosong">Belum ada data</td></tr>
+                  <tr><td colspan="8" class="dnc-tabel-kosong">Belum ada data</td></tr>
                 </tbody>
               </table>
             </div>
@@ -647,6 +667,6 @@
   <div id="dnc-toast-container" class="dnc-toast-container" aria-live="polite"></div>
   <!-- ===== AKHIR BLOK: DNC_MODAL_DAN_TOAST ===== -->
 
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

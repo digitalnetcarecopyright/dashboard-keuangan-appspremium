@@ -287,6 +287,50 @@ function namaBulanSingkat(ym) {
   const idx = Number(m) - 1;
   return idx >= 0 && idx < 12 ? `${bulan[idx]} ${y}` : ym;
 }
+
+function normalisasiBotTelegram(input) {
+  const rawVal = String(input === null || input === undefined ? '' : input).trim();
+  if (!rawVal) return { bot: '', url: '', valid: true };
+
+  const matchUrl = rawVal.match(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([a-zA-Z0-9_]{3,64})(\?[a-zA-Z0-9_=&%-]+)?\/?$/i);
+  if (matchUrl) {
+    const username = matchUrl[1];
+    const query = matchUrl[2] || '';
+    return {
+      bot: `@${username}`,
+      url: `https://t.me/${username}${query}`,
+      valid: true
+    };
+  }
+
+  const matchUser = rawVal.match(/^@?([a-zA-Z0-9_]{3,64})$/);
+  if (matchUser) {
+    const username = matchUser[1];
+    return {
+      bot: `@${username}`,
+      url: `https://t.me/${username}`,
+      valid: true
+    };
+  }
+
+  return { bot: rawVal, url: '', valid: false };
+}
+
+function renderLinkTelegramHtml(item, kecil = false) {
+  const botAsli = String((item && item.distributorBot) || '').trim();
+  const urlAsli = String((item && item.distributorUrl) || '').trim();
+  if (!botAsli && !urlAsli) {
+    return kecil ? '' : '<span class="dnc-teks-redup">-</span>';
+  }
+  const info = normalisasiBotTelegram(urlAsli || botAsli);
+  const label = botAsli || info.bot || '-';
+  const href = /^https:\/\/t\.me\/[a-zA-Z0-9_]{3,64}(\?[a-zA-Z0-9_=&%-]+)?$/i.test(urlAsli)
+    ? urlAsli
+    : info.url;
+  if (!href) return esc(label);
+  const kelas = kecil ? 'dnc-link-telegram dnc-link-telegram-kecil' : 'dnc-link-telegram';
+  return `<a class="${kelas}" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Buka Bot Telegram ${esc(label)} untuk beli lagi"><svg class="dnc-ikon dnc-ikon-kecil"><use href="#icon-telegram"></use></svg><span>${esc(label)}</span></a>`;
+}
 // ===== AKHIR BLOK: DNC_CORE =====
 
 // ===== BLOK: DNC_UI_HELPER =====
@@ -418,6 +462,8 @@ const memoriPreview = IS_PREVIEW ? {
       totalHpp: 1330000,
       totalPenjualan: 3030000,
       labaKotor: 1700000,
+      distributorBot: '@kopisusu_supplier_bot',
+      distributorUrl: 'https://t.me/kopisusu_supplier_bot',
       buktiBeliUrl: '',
       buktiJualUrl: ''
     },
@@ -432,6 +478,8 @@ const memoriPreview = IS_PREVIEW ? {
       totalHpp: 3040000,
       totalPenjualan: 5200000,
       labaKotor: 2160000,
+      distributorBot: '@nastar_grosir_bot',
+      distributorUrl: 'https://t.me/nastar_grosir_bot',
       buktiBeliUrl: '',
       buktiJualUrl: ''
     }
@@ -868,7 +916,13 @@ async function muatDashboardM1(paksa = false) {
 
   renderTabelDnc('tbody-dashboard-penjualan', terbaru, [
     { label: 'Tanggal', render: x => formatTanggal(x.tanggal) },
-    { label: 'Produk', render: x => esc(x.namaProduk) },
+    {
+      label: 'Produk',
+      render: x => {
+        const botHtml = renderLinkTelegramHtml(x, true);
+        return `<div>${esc(x.namaProduk)}</div>${botHtml ? `<div>${botHtml}</div>` : ''}`;
+      }
+    },
     { label: 'Total', className: 'dnc-angka dnc-teks-kanan', render: x => formatRupiah(ambilHargaJualItem(x)) },
     {
       label: 'Laba Kotor',
@@ -1295,6 +1349,37 @@ async function uploadBuktiKeDrive(jenis, nomorTransaksi, namaProduk) {
   return json.url;
 }
 
+function perbaruiPreviewDistributor() {
+  const inp = document.getElementById('jual-distributor');
+  const btn = document.getElementById('btn-buka-bot-preview');
+  if (!inp || !btn) return;
+  const info = normalisasiBotTelegram(inp.value);
+  if (info.url) {
+    btn.href = info.url;
+    btn.title = `Buka Bot Telegram ${info.bot}`;
+    btn.classList.remove('dnc-disembunyikan');
+  } else {
+    btn.href = '#';
+    btn.classList.add('dnc-disembunyikan');
+  }
+}
+
+function isiDatalistDistributor() {
+  const dl = document.getElementById('daftar-distributor-bot');
+  if (!dl) return;
+  const unik = [];
+  const sudah = new Set();
+  stateMemori.penjualan.forEach(x => {
+    const bot = String(x.distributorBot || '').trim();
+    const kunci = teks(bot);
+    if (bot && !sudah.has(kunci)) {
+      sudah.add(kunci);
+      unik.push(bot);
+    }
+  });
+  dl.innerHTML = unik.map(bot => `<option value="${esc(bot)}"></option>`).join('');
+}
+
 function perbaruiPratinjauPenjualan() {
   const hargaBeli = Math.max(0, angkaAman(document.getElementById('jual-harga-beli').value));
   const hargaJual = Math.max(0, angkaAman(document.getElementById('jual-harga-jual').value));
@@ -1310,6 +1395,8 @@ function perbaruiPratinjauPenjualan() {
 async function muatPenjualanM4(paksa = false) {
   await pastikanSemuaDataDimuat(paksa);
   perbaruiBadgeStatusDrive();
+  isiDatalistDistributor();
+  perbaruiPreviewDistributor();
   perbaruiPratinjauPenjualan();
   renderPenjualanM4();
   sudahDimuat['DNC-M4'] = true;
@@ -1322,7 +1409,12 @@ function renderPenjualanM4() {
 
   const hasil = stateMemori.penjualan.filter(x => {
     if (!dalamRentangTanggal(x.tanggal, mulai, akhir)) return false;
-    if (kata && !teks(x.nomorTransaksi).includes(kata) && !teks(x.namaProduk).includes(kata)) return false;
+    if (
+      kata
+      && !teks(x.nomorTransaksi).includes(kata)
+      && !teks(x.namaProduk).includes(kata)
+      && !teks(x.distributorBot).includes(kata)
+    ) return false;
     return true;
   }).sort((a, b) => String(b.dibuat || '').localeCompare(String(a.dibuat || '')));
 
@@ -1340,6 +1432,7 @@ function renderPenjualanM4() {
     { label: 'No. Transaksi', render: x => `<strong>${esc(x.nomorTransaksi || '-')}</strong>` },
     { label: 'Tanggal', render: x => formatTanggal(x.tanggal) },
     { label: 'Nama Produk', render: x => esc(x.namaProduk) },
+    { label: 'Distributor', render: x => renderLinkTelegramHtml(x, false) },
     {
       label: 'Harga Beli',
       className: 'dnc-angka dnc-teks-kanan',
@@ -1384,6 +1477,7 @@ function resetFormInputPenjualan() {
   document.getElementById('form-penjualan-baru').reset();
   resetDraftBukti('beli');
   resetDraftBukti('jual');
+  perbaruiPreviewDistributor();
   perbaruiPratinjauPenjualan();
 }
 
@@ -1391,11 +1485,16 @@ async function simpanPenjualanBaru(e) {
   e.preventDefault();
   const btn = document.getElementById('btn-simpan-penjualan');
   const namaProduk = document.getElementById('jual-nama-produk').value.trim();
+  const distributorInput = document.getElementById('jual-distributor').value.trim();
   const hargaBeli = angkaAman(document.getElementById('jual-harga-beli').value);
   const hargaJual = angkaAman(document.getElementById('jual-harga-jual').value);
 
   await denganLoading(btn, 'Menyimpan...', async () => {
     if (!namaProduk) throw new Error('Nama Produk wajib diisi.');
+    const infoBot = normalisasiBotTelegram(distributorInput);
+    if (distributorInput && !infoBot.valid) {
+      throw new Error('Format Bot Telegram tidak valid. Gunakan @username_bot atau tautan t.me/username_bot.');
+    }
     if (hargaBeli < 0 || hargaJual < 0) throw new Error('Harga Beli dan Harga Jual tidak boleh bernilai negatif.');
     if (hargaBeli === 0 && hargaJual === 0) throw new Error('Isi Harga Beli atau Harga Jual terlebih dahulu.');
 
@@ -1430,6 +1529,8 @@ async function simpanPenjualanBaru(e) {
       nomorTransaksi,
       tanggal,
       namaProduk,
+      distributorBot: infoBot.bot,
+      distributorUrl: infoBot.url,
       hargaBeli,
       hargaJual,
       totalHpp: hargaBeli,
@@ -1442,6 +1543,7 @@ async function simpanPenjualanBaru(e) {
     const baru = await dbCreate(COLLECTIONS.penjualan, payload);
     stateMemori.penjualan.unshift(baru);
     resetFormInputPenjualan();
+    isiDatalistDistributor();
     tandaiPerluMuatUlang(['DNC-M1']);
     renderPenjualanM4();
     tampilkanToast(`Penjualan ${nomorTransaksi} (${formatTanggal(tanggal)}) berhasil disimpan.`);
@@ -1453,12 +1555,18 @@ function bukaFormUbahPenjualan(itemEdit) {
     judul: `Ubah Penjualan ${itemEdit.nomorTransaksi || ''}`,
     fields: [
       { name: 'namaProduk', label: 'Nama Produk', type: 'text', value: itemEdit.namaProduk || '', required: true },
+      { name: 'distributorBot', label: 'Nama Distributor (Bot Telegram)', type: 'text', value: itemEdit.distributorBot || '', placeholder: 'Contoh: @namabot_distributor atau t.me/namabot' },
       { name: 'hargaBeli', label: 'Harga Beli Produk (Rp)', type: 'number', min: 0, step: 1, value: ambilHargaBeliItem(itemEdit), required: true },
       { name: 'hargaJual', label: 'Harga Jual Produk (Rp)', type: 'number', min: 0, step: 1, value: ambilHargaJualItem(itemEdit), required: true }
     ],
     onSubmit: async data => {
       if (!data.namaProduk) {
         tampilkanToast('Nama Produk wajib diisi.', 'error');
+        return false;
+      }
+      const infoBot = normalisasiBotTelegram(data.distributorBot);
+      if (data.distributorBot && !infoBot.valid) {
+        tampilkanToast('Format Bot Telegram tidak valid. Gunakan @username_bot atau tautan t.me/username_bot.', 'error');
         return false;
       }
       if (data.hargaBeli < 0 || data.hargaJual < 0) {
@@ -1468,6 +1576,8 @@ function bukaFormUbahPenjualan(itemEdit) {
       const labaKotor = data.hargaJual - data.hargaBeli;
       const updatePayload = {
         namaProduk: data.namaProduk,
+        distributorBot: infoBot.bot,
+        distributorUrl: infoBot.url,
         hargaBeli: data.hargaBeli,
         hargaJual: data.hargaJual,
         totalHpp: data.hargaBeli,
@@ -1477,6 +1587,7 @@ function bukaFormUbahPenjualan(itemEdit) {
       await dbUpdate(COLLECTIONS.penjualan, itemEdit.id, updatePayload);
       const idx = stateMemori.penjualan.findIndex(x => x.id === itemEdit.id);
       if (idx !== -1) stateMemori.penjualan[idx] = { ...stateMemori.penjualan[idx], ...updatePayload };
+      isiDatalistDistributor();
       tandaiPerluMuatUlang(['DNC-M1']);
       renderPenjualanM4();
       tampilkanToast('Data penjualan diperbarui.');
@@ -1491,6 +1602,7 @@ function hapusPenjualan(id) {
   bukaKonfirmasi(`Hapus penjualan ${item.nomorTransaksi || ''} (${item.namaProduk})?`, async () => {
     await dbDelete(COLLECTIONS.penjualan, id);
     stateMemori.penjualan = stateMemori.penjualan.filter(x => x.id !== id);
+    isiDatalistDistributor();
     tandaiPerluMuatUlang(['DNC-M1']);
     renderPenjualanM4();
     tampilkanToast('Data penjualan dihapus.');
@@ -1596,6 +1708,8 @@ function ikatEventAplikasi() {
     denganLoading(e.currentTarget, 'Memuat...', () => muatPenjualanM4(true))
   );
   document.getElementById('form-penjualan-baru').addEventListener('submit', simpanPenjualanBaru);
+  document.getElementById('jual-distributor').addEventListener('input', perbaruiPreviewDistributor);
+  document.getElementById('jual-distributor').addEventListener('change', perbaruiPreviewDistributor);
   document.getElementById('jual-harga-beli').addEventListener('input', perbaruiPratinjauPenjualan);
   document.getElementById('jual-harga-jual').addEventListener('input', perbaruiPratinjauPenjualan);
   document.getElementById('jual-bukti-beli').addEventListener('change', e => {

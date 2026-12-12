@@ -1296,6 +1296,65 @@ textarea {
   margin-bottom: 14px;
 }
 
+/* Input Distributor Bot Telegram & Tautan Cepat Beli Lagi */
+.dnc-input-grup-aksi {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.dnc-input-grup-aksi .dnc-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dnc-teks-bantu {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dnc-link-telegram {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #E0F2FE;
+  border: 1px solid #BAE6FD;
+  color: #0369A1;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dnc-link-telegram:hover {
+  background: #BAE6FD;
+  border-color: #7DD3FC;
+}
+
+.dnc-link-telegram-kecil {
+  margin-top: 4px;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.dnc-tombol-telegram {
+  background: #E0F2FE;
+  color: #0369A1;
+  border-color: #BAE6FD;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.dnc-tombol-telegram:hover:not(.dnc-disembunyikan) {
+  background: #BAE6FD;
+}
+
 /* Mode Cetak */
 
 @media print {
@@ -1542,6 +1601,18 @@ textarea {
 
   .dnc-grup-aksi-header .dnc-tombol {
     flex: 1 1 auto;
+  }
+
+  .dnc-input-grup-aksi {
+    flex-direction: column;
+  }
+
+  .dnc-tombol-telegram {
+    width: 100%;
+  }
+
+  .dnc-link-telegram {
+    min-height: 38px;
   }
 
   /* Tabel Menjadi Kartu Bertumpuk per Baris */
